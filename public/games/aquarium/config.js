@@ -119,8 +119,11 @@ export const CONFIG = {
 	 * gathered around it — a crowd would bury the king again.
 	 */
 	throne: {
-		top: 150,
-		bottom: 360,
+		// Not flush with the surface: a crowned leviathan's crown reaches about
+		// 190px above its centre, and clipping the crown off the top of the
+		// canvas would defeat the point of having one.
+		top: 210,
+		bottom: 380,
 		/** How firmly commoners are kept below. Gentle — a drift, not a wall. */
 		clearance: 0.05,
 	},

@@ -117,6 +117,7 @@ Start with [CLAUDE.md](CLAUDE.md) for the tier map and rules.
 | [docs/architecture.md](docs/architecture.md) | Process and connection lifecycle |
 | [docs/upstream.md](docs/upstream.md) | This is a fork — what is inherited, what may be touched |
 | [docs/moderation.md](docs/moderation.md) | The content filter and how to build its wordlist |
+| [docs/going-live.md](docs/going-live.md) | **First stream, step by step** — prerequisites, OBS, TikTok |
 | [docs/platform-risk.md](docs/platform-risk.md) | What can get a streamer penalised, and the audit |
 | [docs/music-starter.md](docs/music-starter.md) | A concrete starter playlist, with licences |
 | [docs/state.md](docs/state.md) | Every long-lived collection and how it is cleaned |

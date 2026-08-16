@@ -115,9 +115,18 @@ Rebuilding the overlay layer as a club scene.
 - [x] Persistence — JSON per room, 90-day retention, 5000-record cap
 - [x] Collapse gift streaks and send `coins` as a total (contract gaps closed)
 - [x] `tiktok_join` — entering the room is enough to appear
+- [ ] **Portrait layout.** The scene is authored at 1920×1080 only. TikTok is
+      phone-first and a landscape stream is a strip in the middle of the screen —
+      wrong shape for something meant to stop a scroller. See @docs/going-live.md
+- [ ] **Never once tested against a real TikTok connection.** Every event so far
+      has come from `MockSource`. The connector upgrade, the avatar paths and the
+      sign-server dependency are all unverified against reality
 - [ ] Record a live Vietnamese stream → populate `BLOCKLIST.exact`, recalibrate
       the mock's event mix, confirm real avatar and gift shapes
-- [ ] `?safe=1` on the dashboard so a streamer can toggle it without editing URLs
+- [ ] `?safe=1` and `?bpm=` on the dashboard, so a streamer never edits a URL
+
+Blocking prerequisite outside the code: **TikTok requires 1,000 followers** before
+LIVE is available at all, on phone or PC.
 
 The scene target changed from a club to an aquarium — see @docs/adr/002-aquarium-scene.md
 for the four axes behind that call. `horse-racing` stays until the aquarium works.

@@ -57,6 +57,8 @@ const BODY_FRAMES = 16;
 /** Supersampling for cached bodies, so the beat's slight upscale stays sharp. */
 const BODY_SPRITE_SS = 2;
 const TWO_PI = Math.PI * 2;
+/** Labels are never drawn closer than this to the top of the canvas. */
+const TOP_MARGIN = 26;
 
 /**
  * Lighten or darken a hex colour. Used for fins, so they sit apart from the
@@ -568,9 +570,7 @@ export class AquariumRenderer {
 
 		for (const f of this.ambient) this._drawAmbient(f);
 
-		// Draw back-to-front so lower fish overlap higher ones — cheap depth.
-		const ordered = [...this.fish.values()].sort((a, b) => a.y - b.y);
-		for (const f of ordered) this._drawFish(f, t);
+		for (const f of this._drawOrder()) this._drawFish(f, t);
 
 		for (const e of this.fx) this._drawEffect(e, t);
 	}
@@ -611,6 +611,49 @@ export class AquariumRenderer {
 
 		this._drawCaustics(t);
 		if (opaque) this._drawTankFurniture();
+	}
+
+	/**
+	 * Painter's order for the pond: **rank before depth**.
+	 *
+	 * Sorting purely by y is the textbook depth trick, and here it was actively
+	 * wrong — a worthless fry one pixel lower than a leviathan was drawn over
+	 * it, so the viewers who paid the most were the ones buried under everyone
+	 * else. The scene's whole premise is that prominence is paid.
+	 *
+	 * It also happens to be better perspective. A bigger fish reads as nearer,
+	 * and nearer things occlude farther ones — the y-sort was fighting the size
+	 * cue rather than supporting it.
+	 *
+	 * The king is last of all, so nothing ever covers the crown.
+	 *
+	 * @returns {Object[]} back to front
+	 */
+	_drawOrder() {
+		return [...this.fish.values()].sort((a, b) => {
+			if (a.crowned !== b.crowned) return a.crowned ? 1 : -1;
+			const rank = this._tierRank(a) - this._tierRank(b);
+			if (rank !== 0) return rank;
+			return a.y - b.y;
+		});
+	}
+
+	/**
+	 * Rank a tier, low to high. Derived from the config order rather than a
+	 * second hardcoded list, so adding a tier cannot silently leave it at the
+	 * bottom of the draw order.
+	 *
+	 * @param {Object} f
+	 * @returns {number}
+	 */
+	_tierRank(f) {
+		if (!this._rankByTier) {
+			this._rankByTier = new Map();
+			// cfg.tiers runs high to low, so reverse the index.
+			const n = this.cfg.tiers.length;
+			this.cfg.tiers.forEach((t, i) => this._rankByTier.set(t.name, n - 1 - i));
+		}
+		return this._rankByTier.get(f.tier) ?? 0;
 	}
 
 	/**
@@ -801,8 +844,11 @@ export class AquariumRenderer {
 
 		this._drawAvatar(f, scale);
 		if (f.crowned) this._drawCrown(f, scale, t);
-		this._drawName(f, scale, t);
-		if (f.bubbleUntil > t) this._drawBubble(f, scale);
+		// The stack above a crowned leviathan is over 300px tall, and the king
+		// swims near the surface — so labels are clamped against the top of the
+		// canvas rather than sliding off it.
+		this._drawName(f, scale, t, py - lift);
+		if (f.bubbleUntil > t) this._drawBubble(f, scale, py - lift);
 
 		ctx.restore();
 	}
@@ -1198,11 +1244,15 @@ export class AquariumRenderer {
 	 * @param {Object} f
 	 * @param {number} scale
 	 * @param {number} t
+	 * @param {number} absY - the fish's y on the canvas, for clamping
 	 */
-	_drawName(f, scale, t) {
+	_drawName(f, scale, t, absY = Number.POSITIVE_INFINITY) {
 		const { ctx } = this;
 		const active = f.activeUntil > t;
-		const prominent = f.tier === "koi" || f.tier === "dragon";
+		// Derived from the ladder rather than a hardcoded list of names, which
+		// silently left `leviathan` out when that tier was added and faded the
+		// most valuable fish in the pond.
+		const prominent = f.crowned || this._tierRank(f) >= 2;
 
 		if (!active && !prominent && f.tier === "fry") return;
 		const alpha = active || prominent ? 1 : 0.45;
@@ -1213,7 +1263,16 @@ export class AquariumRenderer {
 		ctx.textAlign = "center";
 		ctx.textBaseline = "middle";
 
-		const y = -34 * scale;
+		// The king's name goes BELOW the body. Above it would have to clear the
+		// crown, which on a leviathan puts it 230px up — off the top of the
+		// canvas, since the king swims near the surface by design. Crown above,
+		// caption below: no stack, nothing to clip, nothing to clamp.
+		//
+		// Safe precisely where the king is, because the throne band is kept
+		// clear of other fish.
+		const y = f.crowned
+			? 42 * scale
+			: Math.max(-34 * scale, TOP_MARGIN - absY);
 		// measureText is a layout call. Doing it for 150 fish every frame was
 		// the second-largest cost in the frame after shadowBlur; the width only
 		// changes when the name does.
@@ -1233,7 +1292,12 @@ export class AquariumRenderer {
 		ctx.restore();
 	}
 
-	_drawBubble(f, scale) {
+	/**
+	 * @param {Object} f
+	 * @param {number} scale
+	 * @param {number} absY - the fish's y on the canvas, for clamping
+	 */
+	_drawBubble(f, scale, absY = Number.POSITIVE_INFINITY) {
 		const { ctx } = this;
 		ctx.save();
 		ctx.font = BUBBLE_FONT;
@@ -1246,7 +1310,9 @@ export class AquariumRenderer {
 			f.bubbleWidthFor = text;
 		}
 		const w = f.bubbleWidth;
-		const y = -62 * scale;
+		// The king's name sits below the body, so the bubble keeps its usual
+		// place above — it only has to clear the crown, not the name too.
+		const y = Math.max((f.crowned ? -96 : -62) * scale, TOP_MARGIN + 26 - absY);
 
 		ctx.fillStyle = "rgba(255,255,255,0.95)";
 		ctx.beginPath();
