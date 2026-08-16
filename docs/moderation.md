@@ -1,0 +1,151 @@
+# Moderation
+
+The overlay puts viewer-authored text on a public broadcast. When something bad
+gets through, the strike lands on the **streamer**, not on the viewer who typed
+it and not on us. That asymmetry is why filtering is a server concern and not a
+view concern.
+
+## Where it runs
+
+```
+TikTok → connector → normalizer ──┬─→ checkText(comment)  → null, no event emitted
+                                  └─→ cleanName(nickname) → "Khách" on failure
+```
+
+`src/filter/` sits inside `src/lib/tiktokEventNormalizer.js`, which is the single
+boundary every payload crosses. A blocked comment produces **no Socket.IO event
+at all**.
+
+That is deliberate. The alternative — emit with `blocked: true` and let views
+decide — needs every current and future overlay to honour the flag correctly.
+One that forgets puts the text on stream. Dropping the event makes the safe
+behaviour the only behaviour.
+
+## Comments vs nicknames
+
+| | Comment | Nickname |
+| --- | --- | --- |
+| On failure | dropped entirely | replaced with `"Khách"` |
+| Why | transient; costs the viewer a moment | the viewer still belongs in the scene, just anonymously |
+| Length | rejected past 120 chars | truncated to 20 chars, not rejected |
+
+A nickname is on screen for as long as the viewer is present, so it is checked
+even though a comment is the more obvious surface.
+
+## The three matching modes
+
+Read `src/filter/blocklist.js` before adding anything.
+
+**`exact`** — whole words against the normalized `spaced` form. Safest: cannot
+match inside an unrelated word. Default choice.
+
+**`substring`** — anywhere in the `compact` form. Catches padding evasion
+(`d.m.m`) but matches across word boundaries. A two-letter term here bans
+"admin" for containing "dm". Reserve for long, unambiguous strings.
+
+**`patterns`** — regex against **raw** text, before normalization, because
+normalization folds digits into letters and would destroy a phone number before
+it could be matched. Order matters; see the comment in the file.
+
+## What normalization defeats
+
+`normalize()` collapses evasion techniques before matching:
+
+| Technique | Example | Becomes |
+| --- | --- | --- |
+| Diacritics | `Tiếng Việt` | `tieng viet` |
+| Leetspeak | `ch4o c4c b4n` | `chao cac ban` |
+| Padding | `d.m.m.m` | `dmm` |
+| Letter stretching | `hayyyyyy` | `hayy` |
+| Zero-width splitting | `h​e​l​l​o` | `hello` |
+
+Note the last one: a zero-width joiner between letters is invisible to the
+streamer watching their own chat, so it would otherwise be undetectable in
+practice as well as in code.
+
+## The wordlist is empty on purpose
+
+`BLOCKLIST.exact` and `BLOCKLIST.substring` ship empty. A list written at a desk
+blocks words nobody types and misses the ones everybody does — and every false
+positive is a viewer whose comment silently disappeared, which nobody reports.
+
+Build it from a recording:
+
+```powershell
+$env:DUMP_EVENTS=1; npm start        # against a busy Vietnamese stream, 15-30 min
+```
+
+```bash
+node scripts/extract-comments.mjs fixtures/<room>.jsonl            # by frequency
+node scripts/extract-comments.mjs fixtures/<room>.jsonl --words     # normalized words
+node scripts/extract-comments.mjs fixtures/<room>.jsonl --blocked   # what already fails
+```
+
+Add the **normalized** form to `exact`: `normalize("Đụ")` is `"du"`, so the
+entry is `"du"`.
+
+`--blocked` is worth running first — it shows what the structural patterns
+already catch, so you do not add wordlist entries for spam that is handled.
+
+## What already works with no wordlist
+
+The structural patterns need no local knowledge and catch what actually gets
+streamers in trouble — contact details and off-platform funnels:
+
+| Reason | Catches |
+| --- | --- |
+| `email` | `abc@example.com` |
+| `phone` | Vietnamese mobile numbers, `0912345678` |
+| `long_number` | 9+ digit runs — bank accounts |
+| `off_platform` | zalo · telegram · tele · wechat · whatsapp · viber · momo |
+| `link` | `http://…`, `www.…` |
+| `domain` | bare domains — `abc.xyz`, `fb.com/x`, `tainhanh.top` |
+
+`domain` is the one that matters most in practice: most livestream spam omits
+the scheme entirely.
+
+## Watching it work
+
+`/api/stats` reports counts by reason:
+
+```json
+"filter": {
+  "checked": 338,
+  "blocked": 5,
+  "byReason": { "off_platform": 2, "email": 3 },
+  "terms": { "exact": 0, "substring": 0, "patterns": 6 }
+}
+```
+
+`checked` counts nicknames as well as comments — every event carries a viewer,
+so it runs far more often than the chat count.
+
+A `blocked` that stays at zero across a busy stream means the filter is not
+reaching anything; a `byReason` dominated by one pattern is a signal to tune
+that pattern rather than add words.
+
+## Three layers, not one
+
+The filter is the middle layer. Do not treat it as the whole defence.
+
+1. **TikTok's own keyword filter** — tell the streamer to enable it under
+   Settings → Privacy → Comments. It blocks at the source, before anything
+   reaches us.
+2. **This filter** — server-side, before any client sees the text.
+3. **A safe mode in the overlay** — a `?safe=1` URL parameter that renders
+   nicknames only, no comment text. Not built yet; it belongs with the first
+   overlay that renders comments as a first-class element.
+
+## Testing
+
+```bash
+npm test
+```
+
+`tests/filter.test.js` has two suites, and the **false-positive suite matters
+more**. A filter that misses a slur is a bad moment. A filter that eats ordinary
+comments makes the overlay look dead, and no viewer will tell you their comment
+vanished.
+
+Every wordlist addition needs a test in both directions: the thing it blocks,
+and a legitimate comment nearby that it must not.

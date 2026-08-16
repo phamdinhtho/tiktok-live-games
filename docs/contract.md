@@ -40,6 +40,9 @@ Every viewer-originated event carries exactly this object. Nothing more.
 
 - `uniqueId` is the only safe identity key. `nickname` is user-editable and is
   not unique — keying on it produces duplicate characters on screen.
+- `nickname` is **filtered and truncated** (20 chars). A name that fails the
+  filter is replaced with `"Khách"` rather than dropped — the viewer still
+  appears, just anonymously. It is never empty.
 - `profilePictureUrl` is the *smallest* avatar TikTok offered. Always have a
   fallback; TikTok CDN URLs expire.
 
@@ -64,7 +67,13 @@ Emitted once when the upstream live connection is established.
 `comment` is trimmed but otherwise verbatim — original casing preserved, because
 views render it. Consumers matching commands lowercase it themselves.
 
-⚠️ KNOWN GAP: no content filtering yet. Comments reach the overlay unmodified.
+**Filtered at the source.** A comment that fails `src/filter/` is **not emitted
+at all** — no event, no flag, nothing for a view to mishandle. The frontend
+therefore never has to decide whether a comment is safe to render; if it arrived,
+it passed. See `docs/moderation.md`.
+
+Consequence for consumers: chat event counts are not the room's comment counts.
+Do not derive engagement metrics from them.
 
 ### `tiktok_like`
 

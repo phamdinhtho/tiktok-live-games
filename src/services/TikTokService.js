@@ -23,6 +23,7 @@ import {
 } from "../lib/tiktokEventNormalizer.js";
 import { getDelay, shouldRetry, sleep } from "../lib/tiktokReconnectPolicy.js";
 import { closeDump, recordEvent } from "../lib/eventDump.js";
+import { getFilterStats } from "../filter/index.js";
 import { MockSource, mockConfigFromEnv } from "../sources/MockSource.js";
 
 /**
@@ -157,6 +158,8 @@ class TikTokService {
 			connection.on(WebcastEvent.CHAT, (data) => {
 				this.updateActivity(username);
 				const payload = normalizeChat(data);
+				// null = rejected by the content filter. Never reaches a client.
+				if (!payload) return;
 				io.to(username).emit("tiktok_chat", payload);
 			});
 
@@ -441,6 +444,7 @@ class TikTokService {
 			activeConnections: this.connections.size,
 			connections: Array.from(this.connections.keys()),
 			rooms: Object.fromEntries(this.roomClients),
+			filter: getFilterStats(),
 		};
 	}
 }

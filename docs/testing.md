@@ -1,12 +1,19 @@
 # Testing
 
-**There is no test runner in this project today.** No Vitest, no Jest, no
-`tests/` directory, no CI. That is a real gap, and this document says how to
-test anyway — and what to install when the gap starts costing time.
+```bash
+npm test        # node --test "tests/**/*.test.js"
+```
 
-Two things make testing tractable without a framework: the pure functions in
-`src/lib/`, and `MockSource`, which drives the real pipeline without a live
-stream.
+Node's built-in runner, no dependency. There is no CI yet — adding one before
+coverage grows would be a green checkmark that means nothing.
+
+**Covered today:** `tests/filter.test.js` — normalization, the content filter,
+and nickname handling. Everything else is tested by hand using the two
+techniques below.
+
+Two things make the rest tractable without a framework: the pure functions in
+`src/lib/` and `src/filter/`, and `MockSource`, which drives the real pipeline
+without a live stream.
 
 ## What is testable right now
 
@@ -90,18 +97,22 @@ Already solved: `MockSource` mimics `TikTokLiveConnection`'s surface and emits
 raw payloads. Nothing downstream knows the difference, so a mocked run exercises
 the same code a real stream does.
 
-## When to add a runner
-
-Install Vitest the first time you fix the same bug twice. Suggested layout:
+## What to add next
 
 ```
 tests/
-├── lib/normalizer.test.js      contract shape assertions
-├── services/isolation.test.js  two rooms, fake io, no cross-talk
-└── engines/club-engine.test.js cap, TTL, eviction
+├── filter.test.js              ✅ done
+├── normalizer.test.js          contract shape assertions
+├── isolation.test.js           two rooms, fake io, no cross-talk
+└── club-engine.test.js         cap, TTL, eviction — once the scene exists
 ```
 
-`node --test` is built in and needs no dependency, if that is preferable.
+Reach for Vitest only if watch mode or coverage reporting starts to matter;
+`node --test` covers everything this project does today.
 
-Add a runner before adding CI — CI with no tests is a green checkmark that means
-nothing.
+### A note on false-positive tests
+
+`tests/filter.test.js` spends more assertions on comments that must **pass** than
+on ones that must be blocked. That ratio is deliberate and worth copying wherever
+something silently discards data: a rule that is too strict produces no error,
+no log line and no complaint — just a feature that quietly does nothing.

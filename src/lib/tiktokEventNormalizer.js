@@ -25,6 +25,8 @@ function pickAvatar(user) {
 	return user?.profilePictureUrl || "";
 }
 
+import { checkText, cleanName } from "../filter/index.js";
+
 /**
  * Extract consistent user object from raw TikTok data.
  *
@@ -39,23 +41,35 @@ export function normalizeUser(raw) {
 	const uniqueId = user.uniqueId || user.displayId || String(user.id || "");
 	return {
 		uniqueId,
-		nickname: user.nickname || uniqueId || "Anonymous",
+		// A nickname sits on screen for as long as the viewer is in the scene,
+		// so it goes through the filter even though a comment is more obviously
+		// a moderation surface.
+		nickname: cleanName(user.nickname || uniqueId),
 		profilePictureUrl: pickAvatar(user),
 	};
 }
 
 /**
  * Normalize chat event.
+ *
+ * Returns `null` when the comment fails moderation. Dropping the event beats
+ * emitting it with a `blocked: true` flag and trusting every current and future
+ * overlay to honour it — one view that forgets puts the text on a live
+ * broadcast.
+ *
  * @param {Object} raw - Raw chat event
- * @returns {{user: Object, comment: string, timestamp: number}}
+ * @returns {{user: Object, comment: string, timestamp: number}|null}
  */
 export function normalizeChat(raw) {
+	const comment = (raw.comment || "").trim();
+	if (!checkText(comment).ok) return null;
+
 	return {
 		// Casing is preserved: the club scene renders this text verbatim in a
 		// speech bubble. Consumers that match commands lowercase it themselves
 		// (see horse-racing `chatToLane`).
 		user: normalizeUser(raw),
-		comment: (raw.comment || "").trim(),
+		comment,
 		timestamp: Date.now(),
 	};
 }

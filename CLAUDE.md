@@ -13,6 +13,7 @@ touching anything, it says which files are inherited and which are ours.
 | `src/server.js` | backend | Express + Socket.IO entry, room routing | `npm start`, then `curl localhost:3000/api/health` |
 | `src/services/` | backend | Upstream connection lifecycle, multi-tenancy | `npm run dev:mock` and watch the logs |
 | `src/lib/` | backend | Pure functions: normalizer, backoff, dump writer | import and call directly with `node -e` |
+| `src/filter/` | backend | Content moderation — comments and nicknames | `npm test` |
 | `src/sources/` | backend | Event sources — real connector or `MockSource` | `npm run dev:mock:streak` |
 | `public/lib/` | frontend | Client SDK (`TikTokBridge`) | browser console |
 | `public/games/<name>/` | frontend | One overlay per folder | open `/games/<name>/index.html?id=x` |
@@ -55,8 +56,10 @@ the normalizer to produce it — never to reach past the normalizer.
 2. **`uniqueId` is the identity key.** Never key a viewer on `nickname` — people
    rename themselves, and nicknames are not unique.
 3. **Every in-memory Map/Set needs an eviction path.** See @docs/state.md.
-4. **Comments are shown on a public broadcast.** Anything rendered from viewer
-   input is a moderation surface. Do not add a new one without a filter.
+4. **Comments are shown on a public broadcast.** Viewer text passes `src/filter/`
+   before it can be emitted; a blocked comment produces no event at all. Any new
+   surface rendering viewer input goes through the same gate. See
+   @docs/moderation.md.
 5. **Never ship copyrighted media.** No music, no borrowed sprites. See
    `docs/upstream.md` § non-code assets.
 6. **`backgroundAlpha: 0` / transparent CSS on every overlay** — OBS composites
@@ -68,6 +71,7 @@ the normalizer to produce it — never to reach past the normalizer.
 
 ```bash
 npm start                  # production
+npm test                   # node --test, no dependency
 npm run dev                # auto-reload, real TikTok connection
 npm run dev:mock           # offline, ~5 events/sec of realistic VN traffic
 npm run dev:mock:stress    # 50 events/sec — FPS, RAM, cap measurement
@@ -78,7 +82,8 @@ Full env-var table and OBS debugging: @docs/local-dev.md
 
 ## State of the project
 
-- No TypeScript, no build step, no linter config, no test runner, no CI.
+- No TypeScript, no build step, no linter config, no CI. Tests run on Node's
+  built-in runner and currently cover `src/filter/` only.
   Frontend is served straight from `public/` by `express.static`.
 - Contract has two known gaps — gift streaks are not collapsed and `giftValue`
   is per-unit rather than a total. Both documented in @docs/contract.md.
@@ -90,6 +95,7 @@ Full env-var table and OBS debugging: @docs/local-dev.md
 - @docs/contract.md — the boundary. Read before touching either tier.
 - @docs/architecture.md — process lifecycle, connection lifecycle
 - @docs/upstream.md — what is inherited, what is ours, what must not be shipped
+- @docs/moderation.md — the content filter, and how to build its wordlist
 - @docs/state.md — every long-lived Map and how it is cleaned
 - @docs/conventions.backend.md · @docs/conventions.frontend.md
 - @docs/local-dev.md — env vars, mock modes, OBS remote debugging
@@ -101,6 +107,8 @@ Rebuilding the overlay layer as a club scene.
 
 - [x] Upgrade `tiktok-live-connector` 1.1.9 → 2.4.3
 - [x] `MockSource` + event recorder for offline development
-- [ ] Record real event shapes from a live Vietnamese stream
-- [ ] Vietnamese comment filter
+- [x] Vietnamese comment filter — structural patterns live, wordlist empty
+      pending real data
+- [ ] Record a live Vietnamese stream → populate `BLOCKLIST.exact`
+- [ ] Collapse gift streaks (contract gap 1)
 - [ ] Club scene overlay replacing `horse-racing`
