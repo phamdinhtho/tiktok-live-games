@@ -184,8 +184,39 @@ Pixabay's [electro house](https://pixabay.com/music/search/electro%20house/) and
 searches land closest; StreamBeats' EDM and Hyperpop sets cover the high-energy
 side.
 
-Typical tempos, for the `?bpm=` parameter: **phonk 130–150**, **electro house
-124–130**. Pick a playlist inside one band so a single number works all stream.
+### The XiuGou Disco club sound
+
+A different genre from the phonk above, and worth separating.
+
+Those Chinese "dog nightclub" streams run on **中文DJ版** — Mandopop remixed into
+four-on-the-floor club edits — plus **bounce** and **big room house**. The
+royalty-free way to that energy is the genre without the vocal hooks:
+
+```
+melbourne bounce · big room house · future house · club house
+```
+
+For the Chinese colour on top, layer in **国风电音** — traditional instruments
+over an electronic beat:
+
+```
+guzheng · erhu · guqin · dizi · pipa
+```
+
+- [Pixabay — melbourne bounce](https://pixabay.com/music/search/melbourne%20bounce/)
+- [Pixabay — guzheng](https://pixabay.com/music/search/guzheng/) ·
+  [erhu](https://pixabay.com/music/search/erhu/)
+- [Free-Stock-Music — Chinese](https://www.free-stock-music.com/chinese.html) (CC-BY, credit required)
+- [TunePocket — guzheng](https://www.tunepocket.com/guzheng-music/) (lifetime royalty-free licence)
+
+> ⚠️ **Do not copy what XiuGouDisco itself uses.** That repo bundles two Jay Chou
+> tracks — commercial Mandopop from major film soundtracks. It is the single
+> clearest strike risk anywhere near this project, and it is why
+> `docs/upstream.md` forbids copying any asset out of it.
+
+Typical tempos, for the `?bpm=` parameter: **phonk 130–150**, **electro house and
+melbourne bounce 124–130**. Pick a playlist inside one band so a single number
+works all stream.
 
 ### Setting it up — five minutes, once
 
