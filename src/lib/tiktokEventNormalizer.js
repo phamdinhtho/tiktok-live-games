@@ -1,0 +1,128 @@
+/**
+ * tiktokEventNormalizer.js
+ * Pure functions that normalize raw tiktok-live-connector payloads
+ * into a consistent shape for downstream consumers (games, bridge, debug).
+ *
+ * @module lib/tiktokEventNormalizer
+ */
+
+/**
+ * Pick the smallest usable avatar URL.
+ *
+ * v2 nests the avatar under an ImageModel (`avatarThumb.urlList`). The list is
+ * ordered largest-first by TikTok, so the last entry is the cheapest to load —
+ * which is what we want for 100+ sprites on screen.
+ *
+ * @param {Object} user - Nested user object from a v2 payload
+ * @returns {string} Avatar URL, or "" when none is present
+ */
+function pickAvatar(user) {
+	const urls =
+		user?.avatarThumb?.urlList ??
+		user?.profilePicture?.urlList ??
+		user?.profilePictureUrls;
+	if (Array.isArray(urls) && urls.length > 0) return urls[urls.length - 1];
+	return user?.profilePictureUrl || "";
+}
+
+/**
+ * Extract consistent user object from raw TikTok data.
+ *
+ * connector v2 nests the user under `raw.user`; v1 flattened it onto the root.
+ * Both are accepted so a shape change upstream degrades instead of breaking.
+ *
+ * @param {Object} raw - Raw event data from tiktok-live-connector
+ * @returns {{uniqueId: string, nickname: string, profilePictureUrl: string}}
+ */
+export function normalizeUser(raw) {
+	const user = raw?.user ?? raw ?? {};
+	const uniqueId = user.uniqueId || user.displayId || String(user.id || "");
+	return {
+		uniqueId,
+		nickname: user.nickname || uniqueId || "Anonymous",
+		profilePictureUrl: pickAvatar(user),
+	};
+}
+
+/**
+ * Normalize chat event.
+ * @param {Object} raw - Raw chat event
+ * @returns {{user: Object, comment: string, timestamp: number}}
+ */
+export function normalizeChat(raw) {
+	return {
+		// Casing is preserved: the club scene renders this text verbatim in a
+		// speech bubble. Consumers that match commands lowercase it themselves
+		// (see horse-racing `chatToLane`).
+		user: normalizeUser(raw),
+		comment: (raw.comment || "").trim(),
+		timestamp: Date.now(),
+	};
+}
+
+/**
+ * Normalize like event.
+ * @param {Object} raw - Raw like event
+ * @returns {{user: Object, likeCount: number, totalLikeCount: number, timestamp: number}}
+ */
+export function normalizeLike(raw) {
+	return {
+		user: normalizeUser(raw),
+		likeCount: raw.likeCount || 0,
+		totalLikeCount: raw.totalLikeCount || 0,
+		timestamp: Date.now(),
+	};
+}
+
+/**
+ * Normalize share event.
+ * @param {Object} raw - Raw social event (filtered for shares only)
+ * @returns {{user: Object, timestamp: number}}
+ */
+export function normalizeShare(raw) {
+	return {
+		user: normalizeUser(raw),
+		timestamp: Date.now(),
+	};
+}
+
+/**
+ * Categorize gift by diamond value.
+ * @param {number} value - Diamond count
+ * @returns {"small"|"medium"|"large"}
+ */
+export function categorizeGift(value) {
+	if (value >= 100) return "large";
+	if (value >= 10) return "medium";
+	return "small";
+}
+
+/**
+ * Normalize gift event — the canonical shape for all consumers.
+ * Adds giftId which was previously missing.
+ *
+ * `giftKind` and `repeatEnd` are passed through raw so the streak collapser can
+ * do its job downstream. `giftKind === 1` means streakable: TikTok fires one
+ * event per tick while the sender holds the button, and only the final one
+ * carries `repeatEnd: true` with the true `repeatCount`.
+ *
+ * @param {Object} raw - Raw gift event from tiktok-live-connector
+ * @returns {{user: Object, giftId: number, giftName: string, giftValue: number, repeatCount: number, giftType: string, giftKind: number, repeatEnd: boolean, timestamp: number}}
+ */
+export function normalizeGift(raw) {
+	const details = raw.giftDetails ?? raw.extendedGiftInfo ?? raw.gift ?? {};
+	const giftValue = Number(
+		raw.diamondCount ?? details.diamondCount ?? raw.giftValue ?? 1,
+	);
+	return {
+		user: normalizeUser(raw),
+		giftId: Number(raw.giftId ?? details.giftId ?? 0),
+		giftName: raw.giftName || details.giftName || "Unknown Gift",
+		giftValue,
+		repeatCount: Number(raw.repeatCount ?? 1),
+		giftType: categorizeGift(giftValue),
+		giftKind: Number(details.giftType ?? raw.giftType ?? 0),
+		repeatEnd: Boolean(raw.repeatEnd),
+		timestamp: Date.now(),
+	};
+}
