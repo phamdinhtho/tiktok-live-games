@@ -119,10 +119,10 @@ on its own.
 watch the FPS at the cap — the numbers behind the current value of `maxFish` are
 in `docs/adr/002-aquarium-scene.md`.
 
-The overlay never plays audio, by design. Music belongs in OBS as its own source,
-where the streamer controls its level and holds its licence — `?bpm=` is how the
-scene moves with it. See the Music section in the README, and @docs/upstream.md
-§ non-code assets.
+The overlay plays no audio, but the stream should have music — added in OBS as a
+VLC Video Source pointed at the streamer's own folder, where they hold the
+licence and the fader. `?bpm=` makes the scene move with it. Full setup in the
+README's Music section.
 
 Persisted tiers live in `data/<room>.json`. To start from an empty pond, delete
 the file. It contains real viewers' ids, names and avatar URLs, so it is

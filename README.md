@@ -126,9 +126,11 @@ Start with [CLAUDE.md](CLAUDE.md) for the tier map and rules.
 
 ## Music
 
-A TikTok live needs sound. Someone scrolling past decides in about a second, and
-silence loses them. But **the overlay plays no audio, ever** — and that is not
-squeamishness, it is where the liability sits.
+**Your stream will have music. You are not going live in silence.**
+
+A TikTok live needs sound — someone scrolling past decides in about a second,
+and silence loses them. The music simply comes from OBS rather than from the
+overlay, and the setup takes about five minutes. It is below.
 
 ### Instrumental music is not copyright-free
 
@@ -155,24 +157,47 @@ What makes music safe is a **licence**, not the absence of a voice.
 | **YouTube Audio Library** · **Pixabay Music** | Free |
 | **Epidemic Sound** · **Artlist** | ~$10–15/month, large catalogues |
 
-### Add it in OBS, not in the overlay
+### Setting it up — five minutes, once
 
-```
-Sources → + → Media Source        one file, tick Loop
-Sources → + → VLC Video Source    a whole folder, shuffles — better for long streams
-```
+1. Download 20–30 tracks from one of the sources above into a folder, e.g.
+   `C:\stream-music\`. Pick a playlist with a **consistent tempo** — most lo-fi
+   and EDM sets already are, and it makes step 6 work all stream.
+2. In OBS: **Sources → + → VLC Video Source**, name it `Music`.
+   *(Not "Media Source" — that plays one file. VLC Video Source takes a whole
+   folder, loops it, and shuffles.)*
+3. In its properties: **Playlist → + → Add Folder →** pick your folder.
+   Tick **Loop playlist**, and **Shuffle playlist**.
+4. Untick **Visibility** on the video side if you only want the audio — or just
+   drag the source below everything, it has no picture anyway.
+5. In the **Audio Mixer**, find `Music` and pull it down to around **−18 dB**.
+   Music should sit under your voice, not compete with it. Click the gear →
+   **Advanced Audio Properties** to check it is going to your stream track.
+6. Add the tempo to your overlay URL so the scene moves with it:
+   `...?id=YOURNAME&bpm=128`
 
-Three reasons this belongs in OBS:
+If VLC Video Source is missing from the list, install VLC — OBS uses it for that
+source type.
 
-1. **A licence covers a person, not a program.** Bundling an mp3 into the overlay
-   turns "playing music" into *distributing* it. Your Epidemic Sound licence
-   covers your streams; it does not let you ship the audio to twenty other
-   streamers. Each streamer needs their own licence, which they have
-   automatically when they add their own file.
-2. **Autoplay is blocked** without a user gesture, and an OBS browser source
-   never has one. Audio in the overlay would play unreliably or not at all.
-3. **The streamer cannot mix it.** A media source has its own fader and can be
-   ducked under a voice; a browser source is far clumsier.
+### Why not just put the music in the overlay
+
+One reason, and it is the one that matters: **a licence covers a person, not a
+program.** Bundling an mp3 into the overlay turns *playing* music into
+*distributing* it. Your Epidemic Sound subscription covers your streams; it does
+not let you ship the audio to twenty other streamers. When each streamer adds
+their own folder, each one is covered by their own licence automatically.
+
+Two things this project previously claimed, which are **not** true and should not
+be used as reasons:
+
+- *"Autoplay is blocked in a browser source."* It is not — OBS launches its
+  browser with autoplay permitted. Alert overlays play sounds this way all the
+  time.
+- *"You cannot mix a browser source."* You can. Enable **Control audio via OBS**
+  and it gets its own fader like any other source.
+
+So a music player inside the overlay would work. It is just worse: OBS's own
+source already does playlists, shuffle, looping, hotkeys and ducking, and
+rebuilding that badly inside a canvas overlay buys nothing.
 
 ### What the overlay does instead
 
@@ -188,6 +213,10 @@ a scroller — with no copyright exposure at all.
 
 Off by default: a pulse on the wrong tempo reads as broken, which is worse than
 no pulse. Accepted range is 40–220 BPM; anything else is ignored.
+
+Finding your playlist's BPM: stream-safe libraries list it per track, or search
+for a "tap tempo" page and tap along for ten seconds. If the playlist is mixed,
+use the tempo of the majority — or leave `bpm` off rather than pulsing wrong.
 
 ---
 

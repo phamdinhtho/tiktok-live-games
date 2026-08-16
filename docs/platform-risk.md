@@ -25,12 +25,21 @@ screen.
 
 ## Handled
 
-**Music.** The overlay plays none, ever. Not squeamishness — a licence covers a
-person, not a program, so bundling audio would turn playing music into
-distributing it. Music belongs in OBS as the streamer's own source, where the
-licence and the fader are theirs. `?bpm=` lets the scene move in time with it.
-See the Music section of the README, including why instrumental tracks are not
-copyright-free.
+**Music.** The overlay plays none — but the stream absolutely should. The
+distinction matters: music comes from OBS as the streamer's own source, where
+the licence and the fader are theirs. The README has the five-minute setup.
+
+The reason is narrow and it is the only one: **a licence covers a person, not a
+program.** Bundling audio would turn playing music into distributing it, and one
+subscription does not cover every streamer handed a copy.
+
+Two claims this project made earlier were wrong and should not be repeated:
+autoplay is *not* blocked in an OBS browser source, and a browser source *can*
+be mixed with its own fader. A player inside the overlay would work — it would
+just be a worse version of what OBS already has.
+
+The README also covers why instrumental tracks are not copyright-free, which is
+the misconception most likely to cause an actual strike.
 
 **Gift leaderboards.** `horse-racing` used to rank the top three supporters with
 their contribution totals. Naming who gave is fine; ranking people by how much
