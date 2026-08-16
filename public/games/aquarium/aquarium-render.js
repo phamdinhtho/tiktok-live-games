@@ -48,6 +48,34 @@ const TIER_COLORS = {
 	leviathan: "#b06be0",
 };
 
+/** Every body is outlined in this. It is what makes the flat fills read as
+ *  drawn rather than as blobs, and it separates fish from live video. */
+const OUTLINE = "#0d2233";
+
+/** Sway frames pre-rendered per cached tier. 16 is smooth at any swim speed. */
+const BODY_FRAMES = 16;
+/** Supersampling for cached bodies, so the beat's slight upscale stays sharp. */
+const BODY_SPRITE_SS = 2;
+const TWO_PI = Math.PI * 2;
+
+/**
+ * Lighten or darken a hex colour. Used for fins, so they sit apart from the
+ * body without needing a second palette entry per tier.
+ *
+ * @param {string} hex - "#rrggbb"
+ * @param {number} amount - -1..1, negative darkens
+ * @returns {string}
+ */
+function shade(hex, amount) {
+	const n = Number.parseInt(hex.slice(1), 16);
+	const mix = (c) =>
+		Math.max(0, Math.min(255, Math.round(amount < 0 ? c * (1 + amount) : c + (255 - c) * amount)));
+	const r = mix((n >> 16) & 255);
+	const g = mix((n >> 8) & 255);
+	const b = mix(n & 255);
+	return `rgb(${r},${g},${b})`;
+}
+
 export class AquariumRenderer {
 	/**
 	 * @param {HTMLElement} mount
@@ -100,6 +128,7 @@ export class AquariumRenderer {
 
 		this._seedAmbient();
 		this._buildGlowSprite();
+		this._buildBodySprites();
 	}
 
 	// ==========================================
@@ -318,6 +347,60 @@ export class AquariumRenderer {
 		this._glow = c;
 	}
 
+	/**
+	 * Pre-render the crowded tiers, outline and all, into offscreen sway frames.
+	 *
+	 * Measured: at 120 fish the new bodies ran at 19 fps, and disabling the
+	 * outline alone took it to 36. `ctx.stroke()` has to build stroke geometry
+	 * every call, and the outline is what makes the whole look work — so it gets
+	 * baked once instead of being dropped.
+	 *
+	 * Only the numerous tiers are cached. Dragons and leviathans are a handful
+	 * at most and keep their live paths, which stay crisp at any size and cost
+	 * nothing at that count.
+	 */
+	_buildBodySprites() {
+		/** Logical bounding box and origin per cached tier. */
+		const SPEC = {
+			fry: { w: 110, h: 84, ox: 60, oy: 42 },
+			gold: { w: 150, h: 104, ox: 80, oy: 52 },
+			koi: { w: 200, h: 116, ox: 108, oy: 58 },
+		};
+
+		this._bodySprites = new Map();
+
+		for (const [tier, box] of Object.entries(SPEC)) {
+			const tierCfg = this.cfg.tiers.find((t) => t.name === tier);
+			if (!tierCfg) continue;
+			// Bake the tier's own scale in, and supersample so the beat's small
+			// upscale never softens the outline.
+			const res = tierCfg.scale * BODY_SPRITE_SS;
+
+			const frames = [];
+			for (let i = 0; i < BODY_FRAMES; i++) {
+				const wobble = (i / BODY_FRAMES) * Math.PI * 2;
+				const c = document.createElement("canvas");
+				c.width = Math.ceil(box.w * res);
+				c.height = Math.ceil(box.h * res);
+				const g = c.getContext("2d");
+				g.translate(box.ox * res, box.oy * res);
+				g.scale(res, res);
+				this._fishBody(g, tier, TIER_COLORS[tier], Math.sin(wobble) * 6, wobble);
+				frames.push(c);
+			}
+
+			this._bodySprites.set(tier, {
+				frames,
+				// Drawn at the tier's scale, so the caller applies only mirroring
+				// and the beat.
+				w: box.w * tierCfg.scale,
+				h: box.h * tierCfg.scale,
+				ox: box.ox * tierCfg.scale,
+				oy: box.oy * tierCfg.scale,
+			});
+		}
+	}
+
 	_seedAmbient() {
 		const w = this.cfg.water;
 		for (let i = 0; i < this.cfg.ambientFish; i++) {
@@ -520,7 +603,9 @@ export class AquariumRenderer {
 		ctx.translate(f.x, f.y);
 		ctx.scale(f.dir * f.scale, f.scale);
 		ctx.globalAlpha = 0.35;
-		this._fishBody(ctx, "#9fd0e8", Math.sin(f.wobble) * 4);
+		// Ambient fish are always the plain shape: they are scenery, and giving
+		// them fins would make them compete with the viewers who earned them.
+		this._fishBody(ctx, "fry", "#9fd0e8", Math.sin(f.wobble) * 4, f.wobble);
 		ctx.restore();
 	}
 
@@ -558,9 +643,19 @@ export class AquariumRenderer {
 			ctx.globalAlpha = 1;
 		}
 
+		const sprite = this._bodySprites.get(f.tier);
 		ctx.save();
-		ctx.scale(f.dir * scale, scale);
-		this._fishBody(ctx, TIER_COLORS[f.tier] ?? TIER_COLORS.fry, tail);
+		if (sprite) {
+			// The tier's scale is already baked into the sprite; only mirroring
+			// and the beat are applied here.
+			const beatMul = 1 + beat * 0.05;
+			ctx.scale(f.dir * beatMul, beatMul);
+			const i = Math.floor((((f.wobble % TWO_PI) + TWO_PI) % TWO_PI) / TWO_PI * BODY_FRAMES);
+			ctx.drawImage(sprite.frames[i], -sprite.ox, -sprite.oy, sprite.w, sprite.h);
+		} else {
+			ctx.scale(f.dir * scale, scale);
+			this._fishBody(ctx, f.tier, TIER_COLORS[f.tier] ?? TIER_COLORS.fry, tail, f.wobble);
+		}
 		ctx.restore();
 
 		this._drawAvatar(f, scale);
@@ -593,19 +688,242 @@ export class AquariumRenderer {
 		ctx.restore();
 	}
 
-	/** Body drawn around the origin so callers control position and facing. */
-	_fishBody(ctx, color, tail) {
+	/**
+	 * Draw a tier's body around the origin, facing +x. The caller owns position,
+	 * scale and facing, so every shape here is authored the same way.
+	 *
+	 * REALISTIC FORM, CARTOON RENDERING — and the split is not a compromise.
+	 *
+	 * The *silhouettes* come from real references — koi fins, an Asian dragon's
+	 * whiskers, a sea serpent's segmented body — because that is what makes a
+	 * promotion legible at a glance. A viewer recognises "it became a dragon"
+	 * instantly; they cannot see "it got 37% bigger".
+	 *
+	 * The *rendering* is flat fills with a heavy outline, because the head of
+	 * every fish is a photograph of a real person. Shading and scale texture
+	 * next to a real face lands somewhere uncanny; bold flat shapes read as
+	 * "your face on a character", which is the appeal. Flat is also far cheaper
+	 * per frame, and this runs 120 times.
+	 *
+	 * @param {CanvasRenderingContext2D} ctx
+	 * @param {string} tierName
+	 * @param {string} color
+	 * @param {number} tail   - tail sway, already computed from the swim wobble
+	 * @param {number} wobble - raw phase, for bodies that undulate along their length
+	 */
+	_fishBody(ctx, tierName, color, tail, wobble) {
+		ctx.lineJoin = "round";
+		ctx.lineWidth = 3;
+		ctx.strokeStyle = OUTLINE;
+
+		switch (tierName) {
+			case "leviathan":
+				this._bodyLeviathan(ctx, color, tail, wobble);
+				break;
+			case "dragon":
+				this._bodyDragon(ctx, color, tail);
+				break;
+			case "koi":
+				this._bodyKoi(ctx, color, tail);
+				break;
+			case "gold":
+				this._bodyGold(ctx, color, tail);
+				break;
+			default:
+				this._bodyFry(ctx, color, tail);
+		}
+	}
+
+	/** Fill and outline in one step — the cartoon look depends on the outline. */
+	_ink(ctx, color) {
 		ctx.fillStyle = color;
-		ctx.beginPath();
-		ctx.ellipse(0, 0, 34, 20, 0, 0, Math.PI * 2);
 		ctx.fill();
+		ctx.stroke();
+	}
+
+	/** Baseline: a small oval and a single tail. Deliberately plain — this is
+	 *  what every other tier is recognised *against*. */
+	_bodyFry(ctx, color, tail) {
+		ctx.beginPath();
+		ctx.moveTo(-26, 0);
+		ctx.lineTo(-44, tail - 12);
+		ctx.lineTo(-44, tail + 12);
+		ctx.closePath();
+		this._ink(ctx, shade(color, -0.15));
 
 		ctx.beginPath();
-		ctx.moveTo(-31, 0);
-		ctx.lineTo(-54, tail - 15);
-		ctx.lineTo(-54, tail + 15);
+		ctx.ellipse(0, 0, 30, 18, 0, 0, Math.PI * 2);
+		this._ink(ctx, color);
+	}
+
+	/** First real fish: a forked tail and fins. The step that says "not a fry". */
+	_bodyGold(ctx, color, tail) {
+		const fin = shade(color, -0.18);
+
+		// Forked tail — two lobes with a notch, the classic fish read.
+		ctx.beginPath();
+		ctx.moveTo(-28, 0);
+		ctx.lineTo(-56, tail - 22);
+		ctx.lineTo(-46, tail);
+		ctx.lineTo(-56, tail + 22);
 		ctx.closePath();
-		ctx.fill();
+		this._ink(ctx, fin);
+
+		// Dorsal.
+		ctx.beginPath();
+		ctx.moveTo(-6, -16);
+		ctx.lineTo(8, -34);
+		ctx.lineTo(16, -12);
+		ctx.closePath();
+		this._ink(ctx, fin);
+
+		ctx.beginPath();
+		ctx.ellipse(0, 0, 32, 19, 0, 0, Math.PI * 2);
+		this._ink(ctx, color);
+
+		// Pectoral, on top of the body so it reads as nearer the viewer.
+		ctx.beginPath();
+		ctx.moveTo(6, 8);
+		ctx.lineTo(-8, 24 + tail * 0.3);
+		ctx.lineTo(14, 14);
+		ctx.closePath();
+		this._ink(ctx, fin);
+	}
+
+	/** Koi: longer body, trailing silk fins that lag behind the sway. */
+	_bodyKoi(ctx, color, tail) {
+		const fin = shade(color, -0.12);
+
+		// Flowing tail — curves rather than triangles, and it trails the body.
+		ctx.beginPath();
+		ctx.moveTo(-32, 0);
+		ctx.quadraticCurveTo(-54, tail - 10, -70, tail - 30);
+		ctx.quadraticCurveTo(-56, tail - 4, -52, tail);
+		ctx.quadraticCurveTo(-56, tail + 4, -70, tail + 30);
+		ctx.quadraticCurveTo(-54, tail + 10, -32, 0);
+		ctx.closePath();
+		this._ink(ctx, fin);
+
+		// Dorsal ribbon running most of the back.
+		ctx.beginPath();
+		ctx.moveTo(-16, -14);
+		ctx.quadraticCurveTo(0, -38, 20, -14);
+		ctx.closePath();
+		this._ink(ctx, fin);
+
+		ctx.beginPath();
+		ctx.ellipse(0, 0, 38, 19, 0, 0, Math.PI * 2);
+		this._ink(ctx, color);
+
+		// Silk pectorals, swaying opposite the tail so the fish looks alive.
+		for (const side of [1, -1]) {
+			ctx.beginPath();
+			ctx.moveTo(8, 6 * side);
+			ctx.quadraticCurveTo(-10, (26 - tail * 0.4) * side, -24, (18 - tail * 0.4) * side);
+			ctx.quadraticCurveTo(-8, 14 * side, 8, 6 * side);
+			ctx.closePath();
+			this._ink(ctx, fin);
+		}
+	}
+
+	/** Asian dragon: whiskers, a spined ridge, a flame tail. */
+	_bodyDragon(ctx, color, tail) {
+		const fin = shade(color, -0.2);
+
+		// Flame tail — three tongues rather than a fin.
+		ctx.beginPath();
+		ctx.moveTo(-30, 0);
+		ctx.quadraticCurveTo(-52, tail - 16, -74, tail - 26);
+		ctx.quadraticCurveTo(-56, tail, -74, tail + 4);
+		ctx.quadraticCurveTo(-58, tail + 12, -66, tail + 30);
+		ctx.quadraticCurveTo(-44, tail + 12, -30, 0);
+		ctx.closePath();
+		this._ink(ctx, fin);
+
+		// Spined ridge along the back — the silhouette cue that reads as dragon
+		// even at thumbnail size.
+		ctx.beginPath();
+		ctx.moveTo(-24, -12);
+		for (let i = 0; i < 5; i++) {
+			const x = -24 + i * 12;
+			ctx.lineTo(x + 4, -32 + i * 2);
+			ctx.lineTo(x + 12, -14);
+		}
+		ctx.closePath();
+		this._ink(ctx, fin);
+
+		ctx.beginPath();
+		ctx.ellipse(0, 0, 38, 21, 0, 0, Math.PI * 2);
+		this._ink(ctx, color);
+
+		// Whiskers, curling forward past the head.
+		ctx.lineWidth = 3.5;
+		for (const side of [1, -1]) {
+			ctx.beginPath();
+			ctx.moveTo(30, 4 * side);
+			ctx.quadraticCurveTo(56, (10 + tail * 0.5) * side, 70, (-6 + tail) * side);
+			ctx.stroke();
+		}
+		ctx.lineWidth = 3;
+	}
+
+	/**
+	 * Leviathan: a segmented serpent undulating along its own length.
+	 *
+	 * The only tier that is not "a fish shape". At a glance it is a different
+	 * animal, which is the whole point of a top rung — and there are only ever
+	 * one or two on screen, so the extra path work costs nothing.
+	 */
+	_bodyLeviathan(ctx, color, tail, wobble) {
+		const fin = shade(color, -0.2);
+		const SEGMENTS = 7;
+
+		// Tail fin at the far end of the body.
+		const endX = -34 - SEGMENTS * 17;
+		const endY = Math.sin(wobble - SEGMENTS * 0.55) * 16;
+		ctx.beginPath();
+		ctx.moveTo(endX + 10, endY);
+		ctx.quadraticCurveTo(endX - 18, endY - 8, endX - 30, endY - 30);
+		ctx.quadraticCurveTo(endX - 14, endY, endX - 30, endY + 30);
+		ctx.quadraticCurveTo(endX - 18, endY + 8, endX + 10, endY);
+		ctx.closePath();
+		this._ink(ctx, fin);
+
+		// Body segments, tapering and swaying with a phase lag so the wave
+		// travels down the body instead of the whole thing wagging.
+		for (let i = SEGMENTS; i >= 1; i--) {
+			const x = -34 - (i - 1) * 17;
+			const y = Math.sin(wobble - i * 0.55) * 16;
+			const r = 19 - i * 1.6;
+			ctx.beginPath();
+			ctx.ellipse(x, y, r + 3, r, 0, 0, Math.PI * 2);
+			this._ink(ctx, i % 2 ? color : shade(color, -0.08));
+		}
+
+		// Head.
+		ctx.beginPath();
+		ctx.ellipse(0, 0, 36, 22, 0, 0, Math.PI * 2);
+		this._ink(ctx, color);
+
+		// Horns.
+		for (const side of [1, -1]) {
+			ctx.beginPath();
+			ctx.moveTo(6, -14 * side);
+			ctx.lineTo(20, -34 * side);
+			ctx.lineTo(24, -12 * side);
+			ctx.closePath();
+			this._ink(ctx, fin);
+		}
+
+		// Long whiskers.
+		ctx.lineWidth = 4;
+		for (const side of [1, -1]) {
+			ctx.beginPath();
+			ctx.moveTo(30, 4 * side);
+			ctx.quadraticCurveTo(64, (14 + tail * 0.6) * side, 84, (-10 + tail * 1.2) * side);
+			ctx.stroke();
+		}
+		ctx.lineWidth = 3;
 	}
 
 	_drawAvatar(f, scale) {
