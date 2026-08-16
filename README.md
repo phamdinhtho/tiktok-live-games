@@ -150,18 +150,50 @@ What makes music safe is a **licence**, not the absence of a voice.
 
 ### Where to get music that is actually safe
 
-| | |
-| --- | --- |
-| **StreamBeats** | Free, explicitly stream-safe, no attribution |
-| **NCS** | Free with attribution |
-| **YouTube Audio Library** · **Pixabay Music** | Free |
-| **Epidemic Sound** · **Artlist** | ~$10–15/month, large catalogues |
+**Check the platform, not just the price.** "Free for creators" usually means
+YouTube and Twitch — TikTok is frequently excluded, and TikTok LIVE is the one
+that matters here.
+
+| Source | Cost | Covers TikTok? |
+| --- | --- | --- |
+| [StreamBeats](https://streambeats.com/) | Free | Ships a downloadable **sync + master use licence** — a document to point at if challenged. Best starting point |
+| [Pixabay Music](https://pixabay.com/music/) | Free | Pixabay License: commercial use, **no attribution required**. Broad, and strong on remix genres |
+| [Uppbeat](https://uppbeat.io/) · [Tunetank](https://tunetank.com/) | Free tier | Usually require credit on the free tier — read their terms |
+| [Free-Stock-Music](https://www.free-stock-music.com/) | Free | Mostly **CC-BY**, so attribution is mandatory |
+| [NCS](https://ncs.io/usage-policy) | Free tier | ⚠️ **Not for TikTok.** Their policy covers YouTube and Twitch with credit; for TikTok they state they cannot guarantee against a claim and point at a paid plan |
+| [Epidemic Sound](https://www.epidemicsound.com/) · [Artlist](https://artlist.io/) | ~$10–15/mo | Paid, and the clearest position of the lot |
+
+Two caveats worth knowing before relying on a free library:
+
+- Free libraries generally offer **no indemnification** — if a claim lands, you
+  are on your own. That is what a paid subscription actually buys.
+- Some libraries now host AI-generated tracks with unsettled copyright status.
+
+### Finding the Douyin / "pháp sư" remix sound
+
+The genre those Chinese short-video edits use is mostly **phonk** and
+**electro-house / hard bass**. Search a library for:
+
+```
+phonk · drift phonk · brazilian phonk · hard phonk
+electro house · hard bass · house remix · china electronic
+```
+
+Pixabay's [electro house](https://pixabay.com/music/search/electro%20house/) and
+[china electronic music](https://pixabay.com/music/search/china%20electronic%20music/)
+searches land closest; StreamBeats' EDM and Hyperpop sets cover the high-energy
+side.
+
+Typical tempos, for the `?bpm=` parameter: **phonk 130–150**, **electro house
+124–130**. Pick a playlist inside one band so a single number works all stream.
 
 ### Setting it up — five minutes, once
 
 1. Download 20–30 tracks from one of the sources above into a folder, e.g.
-   `C:\stream-music\`. Pick a playlist with a **consistent tempo** — most lo-fi
-   and EDM sets already are, and it makes step 6 work all stream.
+   `C:\stream-music\`. Pick a playlist with a **consistent tempo** — most phonk,
+   lo-fi and EDM sets already are, and it makes step 6 work all stream.
+   Keep the licence page or PDF in that folder too; if a claim ever lands, you
+   want the evidence beside the files rather than in your browser history.
 2. In OBS: **Sources → + → VLC Video Source**, name it `Music`.
    *(Not "Media Source" — that plays one file. VLC Video Source takes a whole
    folder, loops it, and shuffles.)*
