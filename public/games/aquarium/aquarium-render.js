@@ -23,6 +23,16 @@ const BUBBLE_FONT = "16px system-ui, sans-serif";
  * @param {unknown} value
  * @returns {number} a usable BPM, or 0 for "no beat"
  */
+/**
+ * @param {number} v
+ * @param {number} lo
+ * @param {number} hi
+ * @returns {number}
+ */
+function clamp(v, lo, hi) {
+	return v < lo ? lo : v > hi ? hi : v;
+}
+
 function clampBpm(value) {
 	const n = Number(value);
 	if (!Number.isFinite(n) || n < 40 || n > 220) return 0;
@@ -35,6 +45,7 @@ const TIER_COLORS = {
 	gold: "#f2c14e",
 	koi: "#f28f4b",
 	dragon: "#e0533d",
+	leviathan: "#b06be0",
 };
 
 export class AquariumRenderer {
@@ -177,6 +188,7 @@ export class AquariumRenderer {
 	_effect(c) {
 		const f = this.fish.get(c.id);
 		if (!f) return;
+
 		this.fx.push({
 			kind: c.preset.type,
 			x: f.x,
@@ -186,6 +198,33 @@ export class AquariumRenderer {
 			born: performance.now(),
 			ms: c.preset.duration,
 		});
+
+		// A surge shoves the neighbours aside once, as an impulse, rather than
+		// holding them away for the duration. They drift back on their own, and
+		// nobody is removed from the pond — the giver becomes prominent, the
+		// scene does not become theirs alone.
+		if (c.preset.type === "surge") this._shockwave(f.x, f.y);
+	}
+
+	/**
+	 * Push every fish within reach away from a point, hardest at the centre.
+	 * @param {number} cx
+	 * @param {number} cy
+	 */
+	_shockwave(cx, cy) {
+		const { radius, strength } = this.cfg.surge;
+		for (const other of this.fish.values()) {
+			const dx = other.x - cx;
+			const dy = other.y - cy;
+			const dist = Math.hypot(dx, dy);
+			if (dist > radius) continue;
+			// Guard the exact-centre case, where the direction is undefined.
+			const nx = dist < 1 ? Math.random() - 0.5 : dx / dist;
+			const ny = dist < 1 ? Math.random() - 0.5 : dy / dist;
+			const falloff = 1 - dist / radius;
+			other.pushX = (other.pushX ?? 0) + nx * strength * falloff;
+			other.pushY = (other.pushY ?? 0) + ny * strength * falloff;
+		}
 	}
 
 	_rise(c) {
@@ -316,7 +355,31 @@ export class AquariumRenderer {
 
 		for (const f of this.ambient) swim(f, 0.8);
 		for (const f of this.fish.values()) {
-			swim(f, tierForCoins(f.coins, this.cfg).speed);
+			const tier = tierForCoins(f.coins, this.cfg);
+			swim(f, tier.speed);
+
+			// Shockwave displacement lives beside the swim target rather than
+			// replacing it, so a push never fights the pathfinding or strands a
+			// fish outside the water. It simply decays back to zero.
+			if (f.pushX || f.pushY) {
+				f.pushX *= 0.94;
+				f.pushY *= 0.94;
+				if (Math.abs(f.pushX) < 0.5) f.pushX = 0;
+				if (Math.abs(f.pushY) < 0.5) f.pushY = 0;
+			}
+
+			// Only the top tier leaves a wake, and there are very few of them —
+			// this history would be wasteful on 120 fry.
+			if (tier.trail) {
+				f.trail = f.trail ?? [];
+				f.trail.push({
+					x: clamp(f.x + (f.pushX ?? 0), w.left, w.right),
+					y: clamp(f.y + (f.pushY ?? 0), w.top, w.bottom),
+				});
+				if (f.trail.length > 14) f.trail.shift();
+			} else if (f.trail) {
+				delete f.trail;
+			}
 		}
 
 		// Effects are removed once expired, not left to accumulate — this is
@@ -476,8 +539,17 @@ export class AquariumRenderer {
 		const scale = tier.scale * (1 + beat * 0.05);
 		const lift = beat * 7 * tier.scale;
 
+		// Clamped to the water: a fish near the edge can be shoved a full
+		// surge-strength outward, and swimming off the canvas mid-broadcast is
+		// worse than the wave looking slightly compressed at the rim.
+		const w = this.cfg.water;
+		const px = clamp(f.x + (f.pushX ?? 0), w.left, w.right);
+		const py = clamp(f.y + (f.pushY ?? 0), w.top, w.bottom);
+
+		if (f.trail) this._drawTrail(f, scale);
+
 		ctx.save();
-		ctx.translate(f.x, f.y - lift);
+		ctx.translate(px, py - lift);
 
 		if (tier.glow || f.glowUntil > t) {
 			const s = 150 * scale;
@@ -495,6 +567,29 @@ export class AquariumRenderer {
 		this._drawName(f, scale, t);
 		if (f.bubbleUntil > t) this._drawBubble(f, scale);
 
+		ctx.restore();
+	}
+
+	/**
+	 * A fading wake behind the top tier. Drawn in stage coordinates, before the
+	 * fish, so the body always sits on top of its own trail.
+	 *
+	 * @param {Object} f
+	 * @param {number} scale
+	 */
+	_drawTrail(f, scale) {
+		const { ctx } = this;
+		const n = f.trail.length;
+		ctx.save();
+		ctx.fillStyle = TIER_COLORS[f.tier] ?? TIER_COLORS.dragon;
+		for (let i = 0; i < n; i++) {
+			const p = f.trail[i];
+			const age = i / n; // 0 = oldest
+			ctx.globalAlpha = age * 0.16;
+			ctx.beginPath();
+			ctx.ellipse(p.x, p.y, 26 * scale * age, 13 * scale * age, 0, 0, Math.PI * 2);
+			ctx.fill();
+		}
 		ctx.restore();
 	}
 
@@ -643,9 +738,11 @@ export class AquariumRenderer {
 		if (age < 0 || age > 1) return;
 
 		// Effects anchored to a fish follow it rather than hanging in the water.
-		const host = e.follow ? this.fish.get(e.follow) : null;
-		const x = host ? host.x : e.x;
-		const y = host ? host.y : e.y;
+		// A surge is the exception: it stays where it was set off, because a
+		// wavefront that chases its own source is not a wavefront.
+		const host = e.follow && e.kind !== "surge" ? this.fish.get(e.follow) : null;
+		const x = host ? host.x + (host.pushX ?? 0) : e.x;
+		const y = host ? host.y + (host.pushY ?? 0) : e.y;
 
 		ctx.save();
 		ctx.globalAlpha = 1 - age;
@@ -689,6 +786,28 @@ export class AquariumRenderer {
 				ctx.arc(x, y, 10 + age * 90, 0, Math.PI * 2);
 				ctx.stroke();
 				break;
+
+			case "surge": {
+				// The push itself already happened as an impulse; this is the
+				// wave you see travelling out with it. Three rings staggered in
+				// time read as a wavefront rather than one expanding circle.
+				ctx.strokeStyle = "#cfe4ff";
+				for (let i = 0; i < 3; i++) {
+					const ringAge = age * 1.5 - i * 0.16;
+					if (ringAge <= 0 || ringAge >= 1) continue;
+					ctx.globalAlpha = (1 - ringAge) * 0.75;
+					ctx.lineWidth = 6 * (1 - ringAge);
+					ctx.beginPath();
+					ctx.arc(x, y, 30 + ringAge * this.cfg.surge.radius, 0, Math.PI * 2);
+					ctx.stroke();
+				}
+				ctx.globalAlpha = 1 - age;
+				ctx.fillStyle = "rgba(207,228,255,0.10)";
+				ctx.beginPath();
+				ctx.arc(x, y, 30 + Math.min(age * 1.5, 1) * this.cfg.surge.radius, 0, Math.PI * 2);
+				ctx.fill();
+				break;
+			}
 
 			case "bubbleUp":
 				ctx.fillStyle = "rgba(210,240,255,0.8)";

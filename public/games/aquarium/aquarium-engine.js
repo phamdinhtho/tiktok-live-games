@@ -17,7 +17,7 @@
  * @module games/aquarium/aquarium-engine
  */
 
-import { CONFIG, tierForCoins } from "./config.js";
+import { CONFIG, effectForCoins, tierForCoins } from "./config.js";
 
 /**
  * @typedef {Object} Viewer
@@ -139,12 +139,17 @@ export class AquariumEngine {
 			});
 		}
 
+		// Chosen from the gift's own total, not the contract's three-way tier.
+		// The contract is coarse on purpose; how much a total is worth is this
+		// scene's decision, and a 10,000-coin gift should not land like a
+		// 100-coin one.
 		cmds.push({
 			op: "effect",
 			id: viewer.uniqueId,
-			preset: this.cfg.giftEffects[event.tier] ?? this.cfg.giftEffects.small,
+			preset: effectForCoins(event.coins ?? 0, this.cfg),
 			giftName: event.giftName,
 			count: event.count ?? 1,
+			coins: event.coins ?? 0,
 		});
 
 		return cmds;

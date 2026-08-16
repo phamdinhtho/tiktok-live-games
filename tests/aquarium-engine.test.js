@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { AquariumEngine } from "../public/games/aquarium/aquarium-engine.js";
-import { CONFIG, tierForCoins } from "../public/games/aquarium/config.js";
+import { CONFIG, effectForCoins, tierForCoins } from "../public/games/aquarium/config.js";
 
 const viewer = (n, over = {}) => ({
 	uniqueId: `u${n}`,
@@ -52,7 +52,45 @@ describe("tierForCoins", () => {
 		assert.equal(tierForCoins(99).name, "gold");
 		assert.equal(tierForCoins(100).name, "koi");
 		assert.equal(tierForCoins(1000).name, "dragon");
-		assert.equal(tierForCoins(99999).name, "dragon");
+		assert.equal(tierForCoins(9999).name, "dragon");
+	});
+
+	it("keeps headroom above dragon", () => {
+		// Without a rung above dragon, someone at 50,000 lifetime coins looks
+		// identical to someone at 1,000 — the biggest spenders stop earning
+		// anything visible.
+		assert.equal(tierForCoins(10000).name, "leviathan");
+		assert.equal(tierForCoins(500000).name, "leviathan");
+	});
+
+	it("grows monotonically in size and slows down", () => {
+		const ladder = [0, 10, 100, 1000, 10000].map((c) => tierForCoins(c));
+		for (let i = 1; i < ladder.length; i++) {
+			assert.ok(ladder[i].scale > ladder[i - 1].scale, `${ladder[i].name} not larger`);
+			assert.ok(ladder[i].speed < ladder[i - 1].speed, `${ladder[i].name} not statelier`);
+		}
+	});
+});
+
+describe("effectForCoins", () => {
+	it("scales the moment with the size of the gift", () => {
+		assert.equal(effectForCoins(1).type, "sparkle");
+		assert.equal(effectForCoins(9).type, "sparkle");
+		assert.equal(effectForCoins(10).type, "ripple");
+		assert.equal(effectForCoins(100).type, "spotlight");
+		assert.equal(effectForCoins(1000).type, "surge");
+		assert.equal(effectForCoins(7000).type, "surge");
+	});
+
+	it("distinguishes a huge gift from a merely large one", () => {
+		// The gap this closes: a 100-coin gift and a 7000-coin gift used to
+		// produce exactly the same spotlight.
+		assert.notEqual(effectForCoins(100).type, effectForCoins(7000).type);
+	});
+
+	it("falls back rather than returning undefined for junk", () => {
+		assert.equal(effectForCoins(0).type, "sparkle");
+		assert.equal(effectForCoins(-5).type, "sparkle");
 	});
 });
 
@@ -134,12 +172,20 @@ describe("reward latency — a gift lands immediately", () => {
 		assert.equal(ops(cmds, "effect").length, 1);
 	});
 
-	it("scales the effect preset with the gift tier", () => {
+	it("picks the effect from the gift's coins, not the contract's coarse tier", () => {
 		const e = new AquariumEngine();
-		const [small] = ops(e.apply(gift(1, { tier: "small" })), "effect");
-		const [large] = ops(e.apply(gift(2, { tier: "large" })), "effect");
-		assert.equal(small.preset.type, "sparkle");
-		assert.equal(large.preset.type, "spotlight");
+		// Both are `tier: "large"` in the contract. The scene must still tell
+		// them apart, or the biggest gifts land like the smallest large ones.
+		const [big] = ops(e.apply(gift(1, { coins: 100, tier: "large" })), "effect");
+		const [huge] = ops(e.apply(gift(2, { coins: 7000, tier: "large" })), "effect");
+		assert.equal(big.preset.type, "spotlight");
+		assert.equal(huge.preset.type, "surge");
+	});
+
+	it("carries the coin total on the effect for the renderer", () => {
+		const e = new AquariumEngine();
+		const [fx] = ops(e.apply(gift(1, { coins: 250 })), "effect");
+		assert.equal(fx.coins, 250);
 	});
 
 	it("promotes across the tier boundary in one step", () => {

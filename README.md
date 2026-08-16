@@ -90,6 +90,7 @@ the streamer switches scenes.
 | **Gift streak collapsing** | A held gift button is one event with the true total, not twenty ticks |
 | **Persistent viewer standing** | Lifetime gift totals per room, restored across streams. 90-day retention |
 | **Aquarium overlay** | One fish per viewer, avatar attached. A comment is enough to appear |
+| **Escalating rewards** | Five tiers from fry to leviathan, earned across streams; four gift effects up to a wave that parts the pond |
 | **Content filter** | Comments and nicknames screened before emission — see `docs/moderation.md` |
 | **Mock source** | Four modes (random / stress / streak / replay) for offline development |
 | **Event recorder** | Captures raw events to JSONL for replay and for building the blocklist |

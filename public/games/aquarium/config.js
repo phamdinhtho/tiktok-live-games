@@ -71,6 +71,9 @@ export const CONFIG = {
 	 * Ordered high to low; the first match wins.
 	 */
 	tiers: [
+		// ⚠️ 10000 is a guess. It should come from what Vietnamese audiences
+		// actually give — recalibrate once a real stream has been recorded.
+		{ name: "leviathan", minCoins: 10000, scale: 2.8, speed: 0.45, glow: true, trail: true },
 		{ name: "dragon", minCoins: 1000, scale: 2.2, speed: 0.55, glow: true },
 		{ name: "koi", minCoins: 100, scale: 1.6, speed: 0.7 },
 		{ name: "gold", minCoins: 10, scale: 1.25, speed: 0.85 },
@@ -78,14 +81,29 @@ export const CONFIG = {
 	],
 
 	/**
-	 * Immediate feedback for a single gift, on top of any tier promotion.
-	 * Durations are short on purpose — see "reward latency" above.
+	 * Immediate feedback for one gift, on top of any tier promotion.
+	 *
+	 * Keyed on the gift's TOTAL coins rather than the contract's three-way
+	 * `tier`, because the contract is deliberately coarse — it hands over the
+	 * raw total and lets each scene draw its own lines. Without this, a 100-coin
+	 * gift and a 10,000-coin gift produce identical feedback, which leaves the
+	 * people who matter most economically with nothing left to reach for.
+	 *
+	 * Ordered high to low; the first match wins.
+	 *
+	 * Durations stay short — see "reward latency". `surge` is the exception, and
+	 * even it makes ONE fish prominent rather than taking the pond away from
+	 * everyone else.
 	 */
-	giftEffects: {
-		small: { type: "sparkle", duration: 1200 },
-		medium: { type: "ripple", duration: 2500 },
-		large: { type: "spotlight", duration: 6000 },
-	},
+	giftEffects: [
+		{ minCoins: 1000, type: "surge", duration: 5000 },
+		{ minCoins: 100, type: "spotlight", duration: 4000 },
+		{ minCoins: 10, type: "ripple", duration: 2500 },
+		{ minCoins: 0, type: "sparkle", duration: 1200 },
+	],
+
+	/** How hard a `surge` pushes nearby fish aside, and how far it reaches. */
+	surge: { radius: 420, strength: 130 },
 
 	/**
 	 * Beats per minute for the scene's pulse, overridable with `?bpm=`.
@@ -126,4 +144,15 @@ export const CONFIG = {
  */
 export function tierForCoins(coins, cfg = CONFIG) {
 	return cfg.tiers.find((t) => coins >= t.minCoins) ?? cfg.tiers[cfg.tiers.length - 1];
+}
+
+/**
+ * Resolve the immediate effect for one gift from its total coins.
+ * @param {number} coins
+ * @param {typeof CONFIG} [cfg]
+ * @returns {{minCoins: number, type: string, duration: number}}
+ */
+export function effectForCoins(coins, cfg = CONFIG) {
+	const list = cfg.giftEffects;
+	return list.find((e) => coins >= e.minCoins) ?? list[list.length - 1];
 }
