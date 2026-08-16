@@ -156,6 +156,9 @@ export class AquariumRenderer {
 				case "relabel":
 					this._relabel(c);
 					break;
+				case "crown":
+					this._crown(c);
+					break;
 				case "bubble":
 					this._bubble(c);
 					break;
@@ -196,6 +199,24 @@ export class AquariumRenderer {
 			f.avatar = c.avatar;
 			f.image = this._avatar(c.avatar);
 		}
+	}
+
+	/**
+	 * Move the crown. Only one fish ever wears it, so the previous holder is
+	 * cleared explicitly rather than trusting a redraw to notice.
+	 * @param {{id: string|null, previous: string|null}} c
+	 */
+	_crown(c) {
+		const old = c.previous ? this.fish.get(c.previous) : null;
+		if (old) old.crowned = false;
+
+		const next = c.id ? this.fish.get(c.id) : null;
+		if (!next) return;
+		next.crowned = true;
+		// A takeover deserves a moment of its own — without one, the crown
+		// simply teleports and nobody sees it change hands.
+		next.glowUntil = performance.now() + 3000;
+		this.fx.push({ kind: "burst", x: next.x, y: next.y, born: performance.now(), ms: 1200 });
 	}
 
 	_bubble(c) {
@@ -659,8 +680,53 @@ export class AquariumRenderer {
 		ctx.restore();
 
 		this._drawAvatar(f, scale);
+		if (f.crowned) this._drawCrown(f, scale, t);
 		this._drawName(f, scale, t);
 		if (f.bubbleUntil > t) this._drawBubble(f, scale);
+
+		ctx.restore();
+	}
+
+	/**
+	 * The crown, worn by exactly one fish at a time.
+	 *
+	 * Sits on the avatar rather than above the name, so it reads as belonging
+	 * to the person and not to the label — and so it survives the name fading
+	 * out when that viewer goes quiet. A king who stops talking is still king.
+	 *
+	 * @param {Object} f
+	 * @param {number} scale
+	 * @param {number} t
+	 */
+	_drawCrown(f, scale, t) {
+		const { ctx } = this;
+		const r = 19 * scale;
+		const ax = 8 * scale * f.dir;
+		const ay = -2 * scale - r - 7 * scale;
+		const w = 15 * scale;
+		const h = 11 * scale;
+		// A slow bob, independent of the beat, so the crown reads as its own
+		// thing rather than as part of the body animation.
+		const float = Math.sin(t / 420) * 1.6 * scale;
+
+		ctx.save();
+		ctx.translate(ax, ay + float);
+
+		ctx.beginPath();
+		ctx.moveTo(-w, h);
+		ctx.lineTo(-w, -h * 0.4);
+		ctx.lineTo(-w * 0.5, h * 0.15);
+		ctx.lineTo(0, -h);
+		ctx.lineTo(w * 0.5, h * 0.15);
+		ctx.lineTo(w, -h * 0.4);
+		ctx.lineTo(w, h);
+		ctx.closePath();
+
+		ctx.fillStyle = "#ffd24a";
+		ctx.fill();
+		ctx.lineWidth = 2.5;
+		ctx.strokeStyle = OUTLINE;
+		ctx.stroke();
 
 		ctx.restore();
 	}

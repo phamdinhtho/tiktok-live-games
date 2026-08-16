@@ -106,6 +106,25 @@ export const CONFIG = {
 	surge: { radius: 420, strength: 130 },
 
 	/**
+	 * Lowest lifetime total that can wear the crown.
+	 *
+	 * The crown is the scarcity layer, and it exists because thresholds alone
+	 * cannot stay scarce: a stress run filled the pond with 18 dragons out of
+	 * 120, at which point being a dragon signalled nothing. Any absolute number
+	 * gets outgrown on a stream with big spenders — raise it to 50,000 and a
+	 * whale clears it in a week.
+	 *
+	 * So the ladder stays absolute and permanent (you never lose what you
+	 * earned), and exactly ONE fish at a time also wears a crown: whoever
+	 * currently in the pond has given the most. Scarcity of one, regardless of
+	 * how rich the audience is.
+	 *
+	 * 1 rather than something grand, so a quiet stream still has a king and
+	 * taking the crown is within reach — which is the point of a contest.
+	 */
+	crownMinCoins: 1,
+
+	/**
 	 * Beats per minute for the scene's pulse, overridable with `?bpm=`.
 	 *
 	 * 0 means no beat, and that is the default on purpose: a pulse on the wrong

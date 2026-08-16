@@ -44,6 +44,18 @@ export class AquariumEngine {
 		/** @type {Map<string, Object>} lifetime record, id → { id, name, avatar, coins, visits, lastSeen } */
 		this.registry = new Map();
 
+		/**
+		 * Who currently wears the crown, or null.
+		 *
+		 * Separate from the tier ladder on purpose. A tier is earned and never
+		 * taken away; the crown is positional and contested. Losing it costs a
+		 * viewer nothing they earned — only the position — which is what makes
+		 * it safe to contest and worth reclaiming.
+		 *
+		 * @type {string|null}
+		 */
+		this.crownId = null;
+
 		/** Deterministic spawn placement without Math.random in tests. */
 		this._spawnSeed = 0;
 	}
@@ -94,7 +106,40 @@ export class AquariumEngine {
 				break;
 		}
 
+		cmds.push(...this._recomputeCrown());
 		return cmds;
+	}
+
+	/**
+	 * Decide who wears the crown: the highest lifetime total among fish
+	 * currently in the pond.
+	 *
+	 * **Ties go to the incumbent.** Without that, two viewers on equal totals
+	 * would hand the crown back and forth on every event, which reads as a bug
+	 * and cheapens the thing being contested. Taking the crown should require
+	 * actually going past the holder.
+	 *
+	 * @returns {Command[]} at most one `crown` command, and only on a change
+	 */
+	_recomputeCrown() {
+		let best = null;
+		for (const fish of this.active.values()) {
+			if (fish.coins < this.cfg.crownMinCoins) continue;
+			if (!best || fish.coins > best.coins) best = fish;
+		}
+
+		const holder = this.crownId ? this.active.get(this.crownId) : null;
+		if (holder && best && holder.coins >= best.coins) best = holder;
+
+		const nextId = best?.id ?? null;
+		if (nextId === this.crownId) return [];
+
+		const previous = this.crownId;
+		this.crownId = nextId;
+
+		for (const fish of this.active.values()) fish.crowned = fish.id === nextId;
+
+		return [{ op: "crown", id: nextId, previous, coins: best?.coins ?? 0 }];
 	}
 
 	/**
@@ -212,6 +257,7 @@ export class AquariumEngine {
 			tier: tier.name,
 			visits: record.visits,
 			returning: record.visits > 1,
+			crowned: false,
 			lastSeen: now,
 			protectedUntil: 0,
 			...this._spawnPoint(),
@@ -285,6 +331,9 @@ export class AquariumEngine {
 				cmds.push({ op: "despawn", id, reason: "idle" });
 			}
 		}
+		// The crown belongs to the pond, not to a record: when its holder leaves,
+		// it passes to whoever is still here.
+		if (cmds.length) cmds.push(...this._recomputeCrown());
 		return cmds;
 	}
 
@@ -339,17 +388,25 @@ export class AquariumEngine {
 	 */
 	forget(id) {
 		const cmds = [];
-		if (this.active.delete(id)) cmds.push({ op: "despawn", id, reason: "forgotten" });
+		if (this.active.delete(id)) {
+			cmds.push({ op: "despawn", id, reason: "forgotten" });
+			cmds.push(...this._recomputeCrown());
+		}
 		this.registry.delete(id);
 		return cmds;
 	}
 
-	/** @returns {{active: number, known: number, byTier: Record<string, number>}} */
+	/** @returns {{active: number, known: number, crown: string|null, byTier: Record<string, number>}} */
 	stats() {
 		const byTier = {};
 		for (const fish of this.active.values()) {
 			byTier[fish.tier] = (byTier[fish.tier] ?? 0) + 1;
 		}
-		return { active: this.active.size, known: this.registry.size, byTier };
+		return {
+			active: this.active.size,
+			known: this.registry.size,
+			crown: this.crownId,
+			byTier,
+		};
 	}
 }

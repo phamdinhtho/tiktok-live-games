@@ -40,6 +40,36 @@ identity, capacity, TTL, the tier ladder and eviction. The club scene is the sam
 engine with different art and a different motion model; that is the cheapest way
 to add a second scene later.
 
+### Scarcity is separate from the ladder
+
+A tier ladder cannot stay scarce on its own. A stress run filled the pond with
+**18 dragons out of 120**, at which point being a dragon signalled nothing — and
+raising the threshold only delays that, because any absolute number is cleared
+by a stream with big spenders.
+
+So the two jobs are split:
+
+| | Rule | Can it be lost? |
+| --- | --- | --- |
+| **Tier** | absolute, from lifetime coins | **Never.** What you earned is yours |
+| **Crown** | exactly one, whoever present has given most | Yes, by being outgiven |
+
+Keeping them separate is what makes the crown safe to contest. Losing it costs a
+viewer nothing they earned — only a position — so a takeover is a reason to come
+back rather than a punishment. And scarcity is exactly one regardless of how
+wealthy the audience is.
+
+Ties go to the incumbent. Without that, two viewers on equal totals hand the
+crown back and forth on every event, which reads as a bug and cheapens the thing
+being contested.
+
+The crown sits on the avatar rather than above the name plate, so it survives the
+name fading when that viewer goes quiet: a king who stops talking is still king.
+
+This also stays clear of the coercion line in `docs/upstream.md` — a crown on a
+fish is a status display, where a "500 coins to take the crown" counter would be
+a progress bar aimed at spending.
+
 ### Two lifetimes
 
 The engine distinguishes them, and the distinction is the scene:

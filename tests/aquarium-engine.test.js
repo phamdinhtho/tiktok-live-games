@@ -346,6 +346,125 @@ describe("persistence", () => {
 	});
 });
 
+describe("the crown — scarcity of exactly one", () => {
+	const crownOf = (cmds) => ops(cmds, "crown")[0];
+
+	it("goes to nobody while nobody has given", () => {
+		const e = new AquariumEngine();
+		e.apply(chat(1));
+		e.apply(chat(2));
+		assert.equal(e.crownId, null);
+		assert.equal(e.stats().crown, null);
+	});
+
+	it("goes to the first giver", () => {
+		const e = new AquariumEngine();
+		e.apply(chat(1));
+		const c = crownOf(e.apply(gift(2, { coins: 5 })));
+		assert.equal(c.id, "u2");
+		assert.equal(c.previous, null);
+		assert.equal(e.active.get("u2").crowned, true);
+	});
+
+	it("passes to whoever goes past the holder", () => {
+		const e = new AquariumEngine();
+		e.apply(gift(1, { coins: 100 }));
+		const c = crownOf(e.apply(gift(2, { coins: 101 })));
+		assert.equal(c.previous, "u1");
+		assert.equal(c.id, "u2");
+		assert.equal(e.active.get("u1").crowned, false);
+		assert.equal(e.active.get("u2").crowned, true);
+	});
+
+	it("never has two holders at once", () => {
+		const e = new AquariumEngine();
+		for (let i = 1; i <= 12; i++) e.apply(gift(i, { coins: i * 10 }));
+		const crowned = [...e.active.values()].filter((f) => f.crowned);
+		assert.equal(crowned.length, 1);
+		assert.equal(crowned[0].id, "u12");
+	});
+
+	it("stays with the incumbent on a tie", () => {
+		// Otherwise two viewers on equal totals swap it on every event, which
+		// reads as a bug and cheapens the thing being contested.
+		const e = new AquariumEngine();
+		e.apply(gift(1, { coins: 50 }));
+		assert.equal(e.crownId, "u1");
+
+		const cmds = e.apply(gift(2, { coins: 50 }));
+		assert.equal(ops(cmds, "crown").length, 0, "crown moved on a tie");
+		assert.equal(e.crownId, "u1");
+	});
+
+	it("emits nothing when the holder simply gives again", () => {
+		const e = new AquariumEngine();
+		e.apply(gift(1, { coins: 50 }));
+		const cmds = e.apply(gift(1, { coins: 50 }));
+		assert.equal(ops(cmds, "crown").length, 0);
+		assert.equal(e.crownId, "u1");
+	});
+
+	it("passes on when the holder leaves the pond", () => {
+		const e = new AquariumEngine();
+		e.apply(gift(1, { coins: 500 }), 0);
+		e.apply(gift(2, { coins: 10 }), CONFIG.activeTTL - 1000);
+
+		const cmds = e.sweep(CONFIG.activeTTL + 1); // u1 idles out, u2 does not
+		assert.equal(crownOf(cmds).id, "u2");
+		assert.equal(crownOf(cmds).previous, "u1");
+	});
+
+	it("is unclaimed again when the last giver leaves", () => {
+		const e = new AquariumEngine();
+		e.apply(gift(1, { coins: 500 }), 0);
+		const cmds = e.sweep(CONFIG.activeTTL + 1);
+		assert.equal(crownOf(cmds).id, null);
+		assert.equal(e.crownId, null);
+	});
+
+	it("returns to a viewer who comes back still holding the top total", () => {
+		// The tier is permanent and the crown is not, but coming back with the
+		// highest total should reclaim it — nothing was lost, only vacated.
+		const e = new AquariumEngine();
+		e.apply(gift(1, { coins: 500 }), 0);
+		e.sweep(CONFIG.activeTTL + 1);
+		assert.equal(e.crownId, null);
+
+		const cmds = e.apply(chat(1), CONFIG.activeTTL + 2);
+		assert.equal(crownOf(cmds).id, "u1");
+	});
+
+	it("passes on when the holder is forgotten", () => {
+		const e = new AquariumEngine();
+		e.apply(gift(1, { coins: 500 }));
+		e.apply(gift(2, { coins: 10 }));
+		assert.equal(e.crownId, "u1");
+
+		const cmds = e.forget("u1");
+		assert.equal(crownOf(cmds).id, "u2");
+	});
+
+	it("respects a minimum total", () => {
+		const strict = { ...CONFIG, crownMinCoins: 100 };
+		const e = new AquariumEngine(strict);
+		e.apply(gift(1, { coins: 99 }));
+		assert.equal(e.crownId, null, "crowned someone below the minimum");
+		e.apply(gift(1, { coins: 1 }));
+		assert.equal(e.crownId, "u1");
+	});
+
+	it("does not take away the tier it sits on top of", () => {
+		// Losing the crown must never demote anyone — that is the whole reason
+		// the two are separate.
+		const e = new AquariumEngine();
+		e.apply(gift(1, { coins: 1000 }));
+		e.apply(gift(2, { coins: 2000 }));
+		assert.equal(e.crownId, "u2");
+		assert.equal(e.active.get("u1").tier, "dragon");
+		assert.equal(e.registry.get("u1").coins, 1000);
+	});
+});
+
 describe("spawn placement", () => {
 	it("stays inside the water", () => {
 		const e = new AquariumEngine();

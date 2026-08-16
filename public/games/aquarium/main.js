@@ -80,6 +80,7 @@ if (debug) {
 			`${renderer.fps} fps · ${s.active}/${CONFIG.maxFish} fish · ` +
 			`${s.known} known · ${renderer.fx.length} fx · ` +
 			`${renderer.bpm ? `${renderer.bpm}bpm` : "no beat"} · ` +
+			`crown:${s.crown ?? "—"} · ` +
 			Object.entries(s.byTier)
 				.map(([k, v]) => `${k}:${v}`)
 				.join(" ");
