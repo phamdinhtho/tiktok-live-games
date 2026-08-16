@@ -87,6 +87,21 @@ export const CONFIG = {
 		large: { type: "spotlight", duration: 6000 },
 	},
 
+	/**
+	 * Beats per minute for the scene's pulse, overridable with `?bpm=`.
+	 *
+	 * 0 means no beat, and that is the default on purpose: a pulse on the wrong
+	 * tempo reads as broken, and worse than none. Set it to the BPM of whatever
+	 * the streamer is playing through OBS.
+	 *
+	 * The overlay never plays audio itself — see docs/upstream.md. This is the
+	 * visual half of stopping a scroller, and it is the half with no copyright
+	 * exposure.
+	 *
+	 * Accepted range is 40–220; anything else is treated as no beat.
+	 */
+	bpm: 0,
+
 	/** Chat bubble lifetime. Long enough to read, short enough not to clutter. */
 	bubbleMs: 4000,
 

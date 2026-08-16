@@ -108,6 +108,7 @@ http://localhost:3000/games/aquarium/index.html?id=<username>
 | `&bg=none` | **Default.** Fully transparent — fish over whatever OBS has underneath |
 | `&bg=water` | Translucent blue wash. Reads as water, video still visible through it |
 | `&bg=tank` | Opaque tank with gravel, plants and glass vignette. A full-screen scene |
+| `&bpm=128` | Pulse the scene in time with the streamer's music. 40–220, off by default |
 
 **`bg=none` looks empty in a plain browser tab, and that is correct.** OBS
 composites this page over live video, so an opaque background would paint a
@@ -118,9 +119,10 @@ on its own.
 watch the FPS at the cap — the numbers behind the current value of `maxFish` are
 in `docs/adr/002-aquarium-scene.md`.
 
-The overlay never plays audio, by design — see @docs/upstream.md § non-code
-assets. Any sound the scene appears to need belongs in OBS as its own source,
-where the streamer controls its level and its licence.
+The overlay never plays audio, by design. Music belongs in OBS as its own source,
+where the streamer controls its level and holds its licence — `?bpm=` is how the
+scene moves with it. See the Music section in the README, and @docs/upstream.md
+§ non-code assets.
 
 Persisted tiers live in `data/<room>.json`. To start from an empty pond, delete
 the file. It contains real viewers' ids, names and avatar URLs, so it is

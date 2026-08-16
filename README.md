@@ -122,6 +122,73 @@ Start with [CLAUDE.md](CLAUDE.md) for the tier map and rules.
 
 ---
 
+## Music
+
+A TikTok live needs sound. Someone scrolling past decides in about a second, and
+silence loses them. But **the overlay plays no audio, ever** — and that is not
+squeamishness, it is where the liability sits.
+
+### Instrumental music is not copyright-free
+
+The most common and most expensive misunderstanding. A song carries **two**
+separate copyrights:
+
+| | |
+| --- | --- |
+| **Composition** | the melody and lyrics — owned by the songwriter or publisher |
+| **Sound recording** | that specific recording — owned by the label or producer |
+
+Removing the vocals removes neither. An instrumental, a lo-fi remix, a film
+score, a piano cover of a hit — all fully protected. Content-ID systems match on
+an audio fingerprint, not on whether anyone is singing.
+
+What makes music safe is a **licence**, not the absence of a voice.
+
+### Where to get music that is actually safe
+
+| | |
+| --- | --- |
+| **StreamBeats** | Free, explicitly stream-safe, no attribution |
+| **NCS** | Free with attribution |
+| **YouTube Audio Library** · **Pixabay Music** | Free |
+| **Epidemic Sound** · **Artlist** | ~$10–15/month, large catalogues |
+
+### Add it in OBS, not in the overlay
+
+```
+Sources → + → Media Source        one file, tick Loop
+Sources → + → VLC Video Source    a whole folder, shuffles — better for long streams
+```
+
+Three reasons this belongs in OBS:
+
+1. **A licence covers a person, not a program.** Bundling an mp3 into the overlay
+   turns "playing music" into *distributing* it. Your Epidemic Sound licence
+   covers your streams; it does not let you ship the audio to twenty other
+   streamers. Each streamer needs their own licence, which they have
+   automatically when they add their own file.
+2. **Autoplay is blocked** without a user gesture, and an OBS browser source
+   never has one. Audio in the overlay would play unreliably or not at all.
+3. **The streamer cannot mix it.** A media source has its own fader and can be
+   ducked under a voice; a browser source is far clumsier.
+
+### What the overlay does instead
+
+It moves *in time* with whatever you are playing:
+
+```
+?bpm=128
+```
+
+Fish lift on the beat, the light in the water brightens with it, and gift glows
+pulse. Set it to the tempo of your playlist. That is the visual half of stopping
+a scroller — with no copyright exposure at all.
+
+Off by default: a pulse on the wrong tempo reads as broken, which is worse than
+no pulse. Accepted range is 40–220 BPM; anything else is ignored.
+
+---
+
 ## OBS setup
 
 Browser Source, 1920×1080, 30 FPS.

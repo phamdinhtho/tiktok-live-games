@@ -15,6 +15,20 @@ import { CONFIG, tierForCoins } from "./config.js";
 const NAME_FONT = "600 15px system-ui, sans-serif";
 const BUBBLE_FONT = "16px system-ui, sans-serif";
 
+/**
+ * Accept only a plausible musical tempo. Anything outside this is a typo or a
+ * junk query string, and a pulse at 5000 BPM is a strobe — not something to
+ * put on someone's broadcast.
+ *
+ * @param {unknown} value
+ * @returns {number} a usable BPM, or 0 for "no beat"
+ */
+function clampBpm(value) {
+	const n = Number(value);
+	if (!Number.isFinite(n) || n < 40 || n > 220) return 0;
+	return n;
+}
+
 /** Body colour per tier. Dragon also gets a glow, handled separately. */
 const TIER_COLORS = {
 	fry: "#7fb2d9",
@@ -27,12 +41,31 @@ export class AquariumRenderer {
 	/**
 	 * @param {HTMLElement} mount
 	 * @param {typeof CONFIG} [config]
-	 * @param {{background?: "none"|"water"|"tank"}} [opts]
+	 * @param {{background?: "none"|"water"|"tank", bpm?: number}} [opts]
 	 */
 	constructor(mount, config = CONFIG, opts = {}) {
 		this.cfg = config;
 		this.mount = mount;
 		this.background = opts.background ?? config.background ?? "none";
+
+		/**
+		 * Beat length in ms, or 0 for no beat.
+		 *
+		 * The overlay never plays audio — see docs/upstream.md. This only makes
+		 * the scene *move* in time with whatever the streamer is playing through
+		 * OBS, which is the half of "stop the scroller" that carries no
+		 * copyright exposure.
+		 *
+		 * Off unless a BPM is given, because a pulse on the wrong tempo reads as
+		 * broken and is worse than no pulse at all.
+		 */
+		this.beatMs = clampBpm(opts.bpm ?? config.bpm) > 0
+			? 60000 / clampBpm(opts.bpm ?? config.bpm)
+			: 0;
+		this.bpm = this.beatMs ? Math.round(60000 / this.beatMs) : 0;
+
+		/** 0..1 envelope, spiking on each beat and decaying. */
+		this.pulse = 0;
 
 		this.canvas = document.createElement("canvas");
 		this.canvas.width = config.stage.width;
@@ -264,6 +297,10 @@ export class AquariumRenderer {
 	_update(t) {
 		const w = this.cfg.water;
 
+		// Sharp attack, quick decay — the shape of a drum hit. A sine would
+		// give a slow swell that reads as drifting rather than as a beat.
+		this.pulse = this.beatMs ? (1 - ((t % this.beatMs) / this.beatMs)) ** 3 : 0;
+
 		const swim = (f, speed) => {
 			const dx = f.targetX - f.x;
 			const dy = f.targetY - f.y;
@@ -346,7 +383,9 @@ export class AquariumRenderer {
 		const h = this.canvas.height;
 
 		ctx.save();
-		ctx.globalAlpha = 0.07;
+		// The light in the water brightens on the beat. Subtler than moving the
+		// fish, and it is what carries the rhythm when the pond is quiet.
+		ctx.globalAlpha = 0.07 + this.pulse * 0.05;
 		ctx.fillStyle = "#bfe6ff";
 		for (let i = 0; i < 7; i++) {
 			const y = (t / 55 + i * 150) % (h + 200) - 100;
@@ -425,15 +464,24 @@ export class AquariumRenderer {
 	_drawFish(f, t) {
 		const { ctx } = this;
 		const tier = tierForCoins(f.coins, this.cfg);
-		const scale = tier.scale;
 		const tail = Math.sin(f.wobble) * 6;
 
+		// Beat response, kept deliberately small. A hard bounce every beat reads
+		// as a glitch on a broadcast; the goal is a scene that breathes with the
+		// music, not one that jumps at it.
+		//
+		// `f.phase` staggers each fish slightly, so the pond looks like a crowd
+		// moving to a beat rather than a single rigid animation.
+		const beat = this.pulse * (0.72 + 0.28 * Math.sin(f.phase ?? 0));
+		const scale = tier.scale * (1 + beat * 0.05);
+		const lift = beat * 7 * tier.scale;
+
 		ctx.save();
-		ctx.translate(f.x, f.y);
+		ctx.translate(f.x, f.y - lift);
 
 		if (tier.glow || f.glowUntil > t) {
 			const s = 150 * scale;
-			ctx.globalAlpha = f.glowUntil > t ? 1 : 0.75;
+			ctx.globalAlpha = (f.glowUntil > t ? 1 : 0.75) * (0.8 + beat * 0.35);
 			ctx.drawImage(this._glow, -s / 2, -s / 2, s, s);
 			ctx.globalAlpha = 1;
 		}

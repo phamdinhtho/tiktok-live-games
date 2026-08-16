@@ -21,10 +21,17 @@ const debug = params.get("debug") === "1";
  * browser tab that looks empty; use `?bg=water` to see the scene on its own.
  */
 const background = params.get("bg") ?? CONFIG.background;
+/**
+ * ?bpm=128 makes the scene move in time with the music the streamer is playing
+ * through OBS. The overlay plays no audio of its own — this is the visual half
+ * of holding a scroller's attention, and the half with no copyright exposure.
+ */
+const bpm = params.get("bpm") ?? CONFIG.bpm;
 
 const engine = new AquariumEngine(CONFIG);
 const renderer = new AquariumRenderer(document.getElementById("stage"), CONFIG, {
 	background,
+	bpm,
 });
 renderer.start();
 
@@ -60,6 +67,10 @@ TikTokBridge.on("reconnecting", (d) =>
 setInterval(() => run(engine.sweep()), CONFIG.sweepIntervalMs);
 
 if (debug) {
+	// Exposed only under ?debug=1 — lets the scene be inspected from a console,
+	// including OBS's remote debugger, without shipping a global in production.
+	window.__aquarium = { engine, renderer, CONFIG };
+
 	const hud = document.createElement("div");
 	hud.className = "debug-hud";
 	document.body.appendChild(hud);
@@ -68,6 +79,7 @@ if (debug) {
 		hud.textContent =
 			`${renderer.fps} fps · ${s.active}/${CONFIG.maxFish} fish · ` +
 			`${s.known} known · ${renderer.fx.length} fx · ` +
+			`${renderer.bpm ? `${renderer.bpm}bpm` : "no beat"} · ` +
 			Object.entries(s.byTier)
 				.map(([k, v]) => `${k}:${v}`)
 				.join(" ");
