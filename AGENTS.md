@@ -1,67 +1,28 @@
-# TikTok Live Games
+# AGENTS.md
 
-TikTok Live overlay platform — viewers send gifts to play games during livestreams.
-Express + Socket.io server, multi-tenant (1 room per streamer).
+This project's agent context lives in **[CLAUDE.md](CLAUDE.md)** and the `docs/`
+set it references. Read those; this file is a pointer, kept short on purpose so
+the two cannot drift apart.
 
-## Structure
+Start here:
 
-```
-src/
-├── server.js              # Express + Socket.io entry (port 3000)
-├── lib/
-│   ├── tiktokEventNormalizer.js  # Pure normalization functions for TikTok events
-│   └── tiktokReconnectPolicy.js  # Exponential backoff reconnect helpers
-└── services/
-    └── TikTokService.js   # Singleton: TikTok Live connections, event forwarding, auto-reconnect
-public/
-├── index.html             # Dashboard: username input → overlay URL generator
-├── debug.html             # Event debugger: shows all TikTok events with giftId/value
-├── css/styles.css
-├── js/dashboard.js        # Game selection, URL generation, clipboard
-├── lib/tiktok-bridge.js   # Client SDK: Socket.io → game event bridge
-└── games/
-    └── horse-racing/      # Canvas + DOM — gift-powered horse race (5 lanes)
-```
+| File | What it answers |
+| --- | --- |
+| [CLAUDE.md](CLAUDE.md) | Tier map, data flow, rules, commands, current sprint |
+| [docs/contract.md](docs/contract.md) | **The boundary.** Every payload the frontend may read |
+| [docs/architecture.md](docs/architecture.md) | Process and connection lifecycle |
+| [docs/upstream.md](docs/upstream.md) | This is a fork — what is inherited, what may be touched |
+| [docs/state.md](docs/state.md) | Every long-lived collection and how it is cleaned |
+| [docs/local-dev.md](docs/local-dev.md) | Env vars, mock modes, OBS remote debugging |
 
-## Tech Stack
+Two things worth knowing before touching anything:
 
-- **Runtime:** Node.js >= 18 (ES Modules, `"type": "module"`)
-- **Server:** Express 4.18 + Socket.io 4.7
-- **TikTok:** tiktok-live-connector 2.4.3 (TikTokLiveConnection + WebcastEvent/ControlEvent enums)
-- **Games:** Vanilla Canvas 2D + DOM HUD (horse-racing)
-- **Package manager:** npm
-
-## Commands
+1. **The frontend may only read fields declared in `docs/contract.md`.** Reaching
+   past the normalizer into a raw upstream shape is the failure mode this whole
+   documentation set exists to prevent.
+2. **Most of the backend is inherited code.** `docs/upstream.md` marks which
+   files to leave alone.
 
 ```bash
-npm start        # node src/server.js (production)
-npm run dev      # node --watch src/server.js (dev, auto-reload)
+npm run dev:mock    # offline development, no live stream needed
 ```
-
-## Data Flow
-
-```
-TikTok Live → tiktok-live-connector → TikTokService.js → Socket.io rooms → tiktok-bridge.js → Game
-```
-
-Events: `tiktok_chat`, `tiktok_gift`, `tiktok_like`, `tiktok_share`, `tiktok_connected`, `tiktok_disconnected`, `tiktok_reconnecting`, `tiktok_error`.
-
-## Key Patterns
-
-- **Multi-tenant isolation:** Room ID = TikTok username. `io.to(username).emit()` ensures data isolation.
-- **Singleton service:** `TikTokService` reuses connections; auto-disconnects after 5min with 0 clients; auto-reconnects with exponential backoff.
-- **Client SDK:** `tiktok-bridge.js` auto-connects from URL params (`?id=` or `?username=`). Events: chat, gift, like, share, connected, disconnected, reconnecting, error.
-- **Event normalizer:** `src/lib/tiktokEventNormalizer.js` — all raw TikTok data is normalized before emission. Gifts include `giftId`.
-- **Gift categorization:** small (<10 diamonds), medium (10-99), large (100+).
-
-## Adding a New Game
-
-1. Create `public/games/{name}/` with entry HTML
-2. Include `<script src="/lib/tiktok-bridge.js">` + Socket.io CDN
-3. Use `TikTokBridge.on('chat', cb)` / `TikTokBridge.on('gift', cb)`
-4. Add game card in `public/index.html` with `data-game`, `data-entry`, `data-param`
-
-## Boundaries
-
-**Never:** Commit .env files, modify node_modules, break Socket.io event names (games depend on them)
-**Ask first:** Add new dependencies, change TikTokService event structure, modify tiktok-bridge.js API

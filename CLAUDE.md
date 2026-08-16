@@ -1,0 +1,106 @@
+# CLAUDE.md
+
+TikTok Live overlay platform. One Node process serves the API, the Socket.IO
+gateway and the static frontend. Overlays run inside OBS Browser Source.
+
+Forked from `vamnguyen/tiktok-live-games` — read `docs/upstream.md` before
+touching anything, it says which files are inherited and which are ours.
+
+## Two tiers
+
+| Path | Tier | Role | Verify with |
+| --- | --- | --- | --- |
+| `src/server.js` | backend | Express + Socket.IO entry, room routing | `npm start`, then `curl localhost:3000/api/health` |
+| `src/services/` | backend | Upstream connection lifecycle, multi-tenancy | `npm run dev:mock` and watch the logs |
+| `src/lib/` | backend | Pure functions: normalizer, backoff, dump writer | import and call directly with `node -e` |
+| `src/sources/` | backend | Event sources — real connector or `MockSource` | `npm run dev:mock:streak` |
+| `public/lib/` | frontend | Client SDK (`TikTokBridge`) | browser console |
+| `public/games/<name>/` | frontend | One overlay per folder | open `/games/<name>/index.html?id=x` |
+| `public/index.html`, `public/js/` | frontend | Streamer-facing dashboard | open `localhost:3000` |
+
+## Data flow — one direction only
+
+```
+TikTok Webcast (protobuf over WS)
+  → tiktok-live-connector 2.4.3          src/services/TikTokService.js
+  → normalizer                            src/lib/tiktokEventNormalizer.js
+  → [ CONTRACT ]  ← the only boundary     docs/contract.md
+  → io.to(username).emit(...)             src/server.js
+  → TikTokBridge                          public/lib/tiktok-bridge.js
+  → overlay                               public/games/<name>/
+  → OBS Browser Source
+```
+
+Room ID = lowercased TikTok username. Streamer A's events never reach
+streamer B's overlay.
+
+## The boundary rule
+
+Everything the frontend may know is declared in @docs/contract.md. If a view
+needs a field that isn't there, the fix is to add it to the contract and teach
+the normalizer to produce it — never to reach past the normalizer.
+
+**Editing one side means checking the other:**
+
+| If you change… | You must check… |
+| --- | --- |
+| `src/lib/tiktokEventNormalizer.js` | `docs/contract.md`, then every `public/games/*/` that reads the changed field |
+| `docs/contract.md` | the normalizer, and run `/contract-check` |
+| an emit in `src/services/TikTokService.js` | the matching `socket.on` in `public/lib/tiktok-bridge.js` |
+| `public/lib/tiktok-bridge.js` | every overlay — it is shared by all of them |
+
+## Rules
+
+1. **No raw upstream shapes past the normalizer.** Never `emit(event, rawData)`.
+2. **`uniqueId` is the identity key.** Never key a viewer on `nickname` — people
+   rename themselves, and nicknames are not unique.
+3. **Every in-memory Map/Set needs an eviction path.** See @docs/state.md.
+4. **Comments are shown on a public broadcast.** Anything rendered from viewer
+   input is a moderation surface. Do not add a new one without a filter.
+5. **Never ship copyrighted media.** No music, no borrowed sprites. See
+   `docs/upstream.md` § non-code assets.
+6. **`backgroundAlpha: 0` / transparent CSS on every overlay** — OBS composites
+   the canvas over live video.
+7. **Do not refactor 🟢 inherited files without a stated reason.** See
+   @docs/upstream.md.
+
+## Commands
+
+```bash
+npm start                  # production
+npm run dev                # auto-reload, real TikTok connection
+npm run dev:mock           # offline, ~5 events/sec of realistic VN traffic
+npm run dev:mock:stress    # 50 events/sec — FPS, RAM, cap measurement
+npm run dev:mock:streak    # gift streaks only
+```
+
+Full env-var table and OBS debugging: @docs/local-dev.md
+
+## State of the project
+
+- No TypeScript, no build step, no linter config, no test runner, no CI.
+  Frontend is served straight from `public/` by `express.static`.
+- Contract has two known gaps — gift streaks are not collapsed and `giftValue`
+  is per-unit rather than a total. Both documented in @docs/contract.md.
+- `horse-racing` is the inherited demo overlay. The product we are building is a
+  club scene; horse-racing stays as a working reference until it is replaced.
+
+## Reference
+
+- @docs/contract.md — the boundary. Read before touching either tier.
+- @docs/architecture.md — process lifecycle, connection lifecycle
+- @docs/upstream.md — what is inherited, what is ours, what must not be shipped
+- @docs/state.md — every long-lived Map and how it is cleaned
+- @docs/conventions.backend.md · @docs/conventions.frontend.md
+- @docs/local-dev.md — env vars, mock modes, OBS remote debugging
+- @docs/testing.md — there is no runner yet; this says how to test anyway
+
+## Current sprint
+
+Rebuilding the overlay layer as a club scene.
+
+- [x] Upgrade `tiktok-live-connector` 1.1.9 → 2.4.3
+- [x] `MockSource` + event recorder for offline development
+- [ ] Record real event shapes from a live Vietnamese stream
+- [ ] Vietnamese comment filter
+- [ ] Club scene overlay replacing `horse-racing`

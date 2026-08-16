@@ -1,0 +1,133 @@
+# Local development
+
+## Requirements
+
+Node.js ≥18 (developed on 22 — the mock scripts use `--env-file`, which needs
+20+). No database, no Redis, no Docker. `npm install` and go.
+
+## Commands
+
+```bash
+npm start                  # production
+npm run dev                # auto-reload, real TikTok connection
+
+npm run dev:mock           # offline, ~5 events/sec of realistic VN traffic
+npm run dev:mock:stress    # 50 events/sec — FPS, RAM, cap measurement
+npm run dev:mock:streak    # gift streaks only
+```
+
+With any mock script, open `http://localhost:3000/debug.html?id=anything` — the
+username is not resolved against TikTok, so any string works.
+
+## Environment variables
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP port |
+| `MOCK` | off | `1` replaces the upstream connector with `MockSource` |
+| `MOCK_MODE` | `random` | `random` · `stress` · `streak` · `replay` |
+| `MOCK_RATE` | `5` | Events/sec in `random` mode |
+| `MOCK_STRESS_RATE` | `50` | Events/sec in `stress` mode |
+| `MOCK_FILE` | — | JSONL dump to replay in `replay` mode |
+| `DUMP_EVENTS` | off | `1` records every raw event to `fixtures/<username>.jsonl` |
+| `DUMP_DIR` | `fixtures` | Where dumps are written |
+
+The `.env.mock*` files hold these for the npm scripts. They contain no secrets
+and are committed on purpose.
+
+Setting one by hand:
+
+```powershell
+$env:DUMP_EVENTS=1; npm start          # PowerShell
+```
+```bash
+DUMP_EVENTS=1 npm start                # bash
+```
+
+## Mock modes
+
+| Mode | Use it for |
+| --- | --- |
+| `random` | Everyday development — does the scene feel alive? |
+| `stress` | FPS, memory growth, character cap. Leave it running an hour. |
+| `streak` | One gift streak every 4s and nothing else. Correct handling = **one** effect per burst. |
+| `replay` | Reproducing a specific situation from a real recording. |
+
+`MockSource` emits raw connector-shaped payloads, so mocked events pass through
+the same normalizer and emit path as real ones. There is no second code path.
+
+### Firing one event by hand
+
+Useful for testing a specific gift effect without waiting for the dice.
+Requires `MOCK=1` and a live room (open the overlay first):
+
+```bash
+curl -X POST localhost:3000/api/mock/fire -H 'Content-Type: application/json' -d '{
+  "room": "test",
+  "event": "gift",
+  "data": {
+    "user": { "uniqueId": "vip", "nickname": "Cá Mập" },
+    "giftId": 6246, "repeatCount": 1, "repeatEnd": 1,
+    "giftDetails": { "giftName": "Galaxy", "giftType": 0, "diamondCount": 1000 }
+  }
+}'
+```
+
+Returns 403 when `MOCK` is not `1`.
+
+## Recording a real stream
+
+Documented shapes drift. A recording does not.
+
+```powershell
+$env:DUMP_EVENTS=1; npm start
+```
+
+Point it at a **busy, currently-live** Vietnamese stream and leave it 15–30
+minutes. Then replay it forever:
+
+```powershell
+$env:MOCK=1; $env:MOCK_MODE="replay"; $env:MOCK_FILE="fixtures/name.jsonl"; npm start
+```
+
+See `fixtures/README.md`. Dumps contain real viewers' nicknames and comments and
+are gitignored — keep them local.
+
+## Debugging inside OBS
+
+The overlay behaves differently in OBS than in Chrome: an older CEF build, some
+APIs missing, and hardware acceleration off by default. Debug where it runs.
+
+```bash
+# Windows
+"C:\Program Files\obs-studio\bin\64bit\obs64.exe" --remote-debugging-port=9222
+# macOS
+/Applications/OBS.app/Contents/MacOS/OBS --remote-debugging-port=9222
+```
+
+Then open `http://localhost:9222` in Chrome and pick the overlay page. Full
+console, network and memory profiler.
+
+### OBS Browser Source settings
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Width × Height | 1920 × 1080 | Match the overlay's logical size |
+| FPS | 30 | 60 costs CPU for no visible gain on an overlay |
+| Shutdown source when not visible | **OFF** | Otherwise every scene switch drops the connection and clears the scene |
+| Refresh browser when scene becomes active | **OFF** | A reload loses all state |
+| Custom CSS | `body { background-color: rgba(0,0,0,0); margin: 0; overflow: hidden; }` | Replace the default contents entirely |
+
+Also enable Settings → Advanced → **Browser Source Hardware Acceleration**.
+Without it the overlay renders in software and stutters.
+
+## Troubleshooting
+
+| Symptom | Cause |
+| --- | --- |
+| "Failed to connect" while the streamer is live | Username wrong (no `@`), region-locked room, or a sign-server rate limit |
+| Connected, no events | `processInitialData: false` means no backlog — correct. Or the room is genuinely quiet. |
+| Every comment spawns a new character | Keying on `nickname` instead of `uniqueId` |
+| One gift produces 20 effects | Streaks not collapsed — see `docs/contract.md` gap 1 |
+| Black background in OBS | Missing transparent background, or OBS Custom CSS not applied |
+| FPS decays after 1–2 hours | Something is not destroyed on removal — see `docs/state.md` |

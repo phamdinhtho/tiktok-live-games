@@ -1,0 +1,203 @@
+# Data Contract — Backend ↔ Frontend
+
+The single boundary in this project. Everything the frontend is allowed to know
+about live data is declared here.
+
+**Status: this documents the shape the code emits *today*, traced from
+`src/lib/tiktokEventNormalizer.js` and verified against live output.** It is not
+an aspirational design. Sections marked `⚠️ KNOWN GAP` describe places where the
+current shape is wrong or incomplete and will change.
+
+**Rule:** the frontend must never read a field that is not listed here. If you
+need a value TikTok provides but this document doesn't, add it here first, then
+teach the normalizer to produce it. Never reach past the normalizer.
+
+---
+
+## Transport
+
+| Direction | Channel |
+| --- | --- |
+| Backend → Frontend | Socket.IO events, room-scoped (`io.to(username).emit(...)`) |
+| Frontend → Backend | Socket.IO events + a small REST surface |
+
+Room ID is the lowercased TikTok username. A client only ever receives events
+for the room it joined — see `docs/architecture.md`.
+
+---
+
+## Shared type: `Viewer`
+
+Every viewer-originated event carries exactly this object. Nothing more.
+
+```js
+{
+  uniqueId: string,           // stable identity — USE THIS AS THE KEY
+  nickname: string,           // display name, may contain emoji and spaces
+  profilePictureUrl: string,  // "" when TikTok gave us nothing
+}
+```
+
+- `uniqueId` is the only safe identity key. `nickname` is user-editable and is
+  not unique — keying on it produces duplicate characters on screen.
+- `profilePictureUrl` is the *smallest* avatar TikTok offered. Always have a
+  fallback; TikTok CDN URLs expire.
+
+---
+
+## Backend → Frontend
+
+### `tiktok_connected`
+
+```js
+{ roomId: string, timestamp: number }
+```
+
+Emitted once when the upstream live connection is established.
+
+### `tiktok_chat`
+
+```js
+{ user: Viewer, comment: string, timestamp: number }
+```
+
+`comment` is trimmed but otherwise verbatim — original casing preserved, because
+views render it. Consumers matching commands lowercase it themselves.
+
+⚠️ KNOWN GAP: no content filtering yet. Comments reach the overlay unmodified.
+
+### `tiktok_like`
+
+```js
+{ user: Viewer, likeCount: number, totalLikeCount: number, timestamp: number }
+```
+
+`likeCount` is this burst; `totalLikeCount` is the room total.
+
+### `tiktok_gift`
+
+```js
+{
+  user: Viewer,
+  giftId: number,
+  giftName: string,
+  giftValue: number,          // diamonds for ONE unit — see gap below
+  repeatCount: number,        // units in this event
+  giftType: "small" | "medium" | "large",
+  giftKind: number,           // 1 = streakable
+  repeatEnd: boolean,         // true = streak finished
+  timestamp: number,
+}
+```
+
+Tiering (`giftValue`): `small` < 10, `medium` 10–99, `large` ≥ 100.
+
+⚠️ KNOWN GAP 1 — **streaks are not collapsed.** While a viewer holds the gift
+button, TikTok fires one event per tick and only the final one has
+`repeatEnd: true`. A 20-gift streak currently arrives as 20 events. Any consumer
+that triggers an effect per event will fire 20 times. Until the collapser lands,
+consumers must themselves ignore `giftKind === 1 && !repeatEnd`.
+
+⚠️ KNOWN GAP 2 — **`giftValue` is per-unit, not the total.** The frontend has to
+compute `giftValue * repeatCount`, and `giftType` is derived from the unit price,
+so a 20× Rose streak is still tagged `small`. Both should move to the backend:
+one `coins` field holding the total, tiered on that total.
+
+### `tiktok_share`
+
+```js
+{ user: Viewer, timestamp: number }
+```
+
+### `tiktok_reconnecting`
+
+```js
+{ attempt: number, delayMs: number, timestamp: number }
+```
+
+### `tiktok_disconnected`
+
+```js
+{ timestamp: number, reason: "stream_ended" | "connection_lost" }
+```
+
+`stream_ended` is a normal ending — no reconnect will follow.
+
+### `tiktok_error`
+
+```js
+{ message: string, timestamp: number }
+```
+
+⚠️ Upstream error text is passed through. Audit before exposing it in UI.
+
+### `room-joined` / `connection-error`
+
+```js
+{ room: string, message: string }     // room-joined
+{ message: string }                   // connection-error
+```
+
+Lifecycle acknowledgements for the join handshake, not live data.
+
+---
+
+## Frontend → Backend
+
+### Socket.IO
+
+| Event | Payload | Meaning |
+| --- | --- | --- |
+| `join-room` | `string` (username) | Subscribe; server connects upstream if needed |
+| `leave-room` | `string` (username) | Unsubscribe |
+| `ping` | — | Liveness check; server replies `pong` |
+
+Username is lowercased and trimmed server-side. Send it without the `@`.
+
+### REST
+
+| Route | Body | Returns |
+| --- | --- | --- |
+| `GET /api/health` | — | `{ status, timestamp, stats }` |
+| `GET /api/stats` | — | `{ activeConnections, connections[], rooms{} }` |
+| `POST /api/mock/fire` | `{ room, event, data }` | `{ ok, room, event }` — **dev only, 403 unless `MOCK=1`** |
+
+---
+
+## Not in the contract
+
+These exist upstream and are deliberately withheld. Do not plumb them through
+without adding them here first.
+
+- Raw `WebcastGiftMessage` / `WebcastChatMessage` objects
+- `user.avatarLarge`, `user.badgeImageList`, `user.payGrade`, `user.fansClub`
+- `extendedGiftInfo`
+- Anything from `ControlEvent.RAW_DATA` or `DECODED_DATA`
+
+---
+
+## Payload design principles
+
+1. **One `Viewer` shape, everywhere.** A view should never branch on where a
+   viewer object came from.
+2. **Pre-compute on the backend.** Values every client would otherwise derive
+   identically belong upstream. (Gap 2 above is a live violation.)
+3. **No spare fields.** Payload size is multiplied by every connected overlay and
+   every event per second.
+4. **Server timestamps.** `timestamp` is stamped by the backend, so TTL and
+   ordering don't depend on client clocks.
+
+---
+
+## Changing this contract
+
+1. Edit this file **first**.
+2. Update `src/lib/tiktokEventNormalizer.js` to match.
+3. Run `/contract-check` to find consumers that drifted.
+4. Update every view that reads the changed field.
+
+**Breaking changes** (renaming or removing a field) go in three steps, never one:
+add the new field alongside the old → move all consumers → delete the old field.
+There is no version negotiation between the server and overlays; an OBS source
+can stay open for hours across a server restart, so both shapes must be valid at
+once during the transition.
