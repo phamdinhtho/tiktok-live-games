@@ -118,10 +118,14 @@
         TikTokBridge.on("gift", (data) => {
           giftCount++;
           addLog(
-            `🎁 ${data.user.nickname} sent "${data.giftName}" (id:${data.giftId}) x${data.repeatCount} — ${data.giftValue}💎 [${data.giftType}]`,
+            `🎁 ${data.user.nickname} sent "${data.giftName}" (id:${data.giftId}) x${data.count} — ${data.coins}💎 total [${data.tier}]`,
             "gift",
           );
           updateStats();
+        });
+
+        TikTokBridge.on("join", (data) => {
+          addLog(`👋 ${data.user.nickname} joined the room`, "like");
         });
 
         TikTokBridge.on("like", (data) => {

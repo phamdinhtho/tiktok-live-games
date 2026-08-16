@@ -5,8 +5,7 @@ about live data is declared here.
 
 **Status: this documents the shape the code emits *today*, traced from
 `src/lib/tiktokEventNormalizer.js` and verified against live output.** It is not
-an aspirational design. Sections marked `⚠️ KNOWN GAP` describe places where the
-current shape is wrong or incomplete and will change.
+an aspirational design. Anything still wrong or incomplete is marked inline.
 
 **Rule:** the frontend must never read a field that is not listed here. If you
 need a value TikTok provides but this document doesn't, add it here first, then
@@ -90,27 +89,47 @@ Do not derive engagement metrics from them.
   user: Viewer,
   giftId: number,
   giftName: string,
-  giftValue: number,          // diamonds for ONE unit — see gap below
-  repeatCount: number,        // units in this event
-  giftType: "small" | "medium" | "large",
-  giftKind: number,           // 1 = streakable
-  repeatEnd: boolean,         // true = streak finished
+  count: number,       // units in this gift — 20 for a 20-gift streak
+  unitCoins: number,   // diamonds for ONE unit
+  coins: number,       // TOTAL — count × unitCoins. Use this.
+  tier: "small" | "medium" | "large",   // derived from coins, the total
   timestamp: number,
 }
 ```
 
-Tiering (`giftValue`): `small` < 10, `medium` 10–99, `large` ≥ 100.
+Tiering on the **total**: `small` < 10, `medium` 10–99, `large` ≥ 100. A 20× Rose
+streak is 20 coins and therefore `medium`, not `small`.
 
-⚠️ KNOWN GAP 1 — **streaks are not collapsed.** While a viewer holds the gift
-button, TikTok fires one event per tick and only the final one has
-`repeatEnd: true`. A 20-gift streak currently arrives as 20 events. Any consumer
-that triggers an effect per event will fire 20 times. Until the collapser lands,
-consumers must themselves ignore `giftKind === 1 && !repeatEnd`.
+**One event per completed gift.** While a viewer holds the gift button TikTok
+fires one message per tick, and only the last carries the true count. Those ticks
+are collapsed in the normalizer and never reach a client, so a consumer can fire
+an effect on every `tiktok_gift` it receives and be correct. There is nothing for
+a view to filter and no streak state for it to track.
 
-⚠️ KNOWN GAP 2 — **`giftValue` is per-unit, not the total.** The frontend has to
-compute `giftValue * repeatCount`, and `giftType` is derived from the unit price,
-so a 20× Rose streak is still tagged `small`. Both should move to the backend:
-one `coins` field holding the total, tiered on that total.
+`unitCoins` is kept only so a view can say "Rose ×20" and reason about the gift
+itself. Anything measuring generosity — a tier, a total, a leaderboard — uses
+`coins`.
+
+> Not deduplicated. TikTok is reported to occasionally repeat a message, but no
+> duplicate has been observed in this project's own recordings. Adding a dedupe
+> cache means adding long-lived state with an eviction policy, so it waits for
+> evidence from a real dump rather than being written on spec.
+
+### `tiktok_join`
+
+```js
+{ user: Viewer, timestamp: number }
+```
+
+A viewer entered the room. Emitted from `WebcastEvent.MEMBER`.
+
+This is the cheapest possible presence signal: it costs the viewer nothing at
+all, not even a comment. A scene that represents its audience should treat it as
+the moment someone arrives.
+
+High volume on a busy stream, and TikTok re-sends it for the same viewer more
+than once per session. Consumers must be idempotent — key on `user.uniqueId` and
+treat a repeat as a touch, not a new arrival.
 
 ### `tiktok_share`
 

@@ -76,8 +76,10 @@ Read only fields named in `docs/contract.md`. A deep optional chain
 (`d.user.avatarThumb?.urlList?.[0]`) means you are reading a raw upstream shape —
 that is the bug, not the fallback.
 
-`giftKind === 1 && !repeatEnd` is a streak still in progress. Do not fire an
-effect for it, or one held gift button produces twenty explosions.
+You get one `tiktok_gift` per completed gift, with `coins` already the total —
+streaks are collapsed in the normalizer. Fire an effect on every gift event you
+receive; there is nothing to filter. If you find yourself writing streak logic
+in a view, the contract has regressed.
 
 ## Long-lived state
 

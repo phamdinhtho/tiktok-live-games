@@ -106,18 +106,17 @@ export class AquariumEngine {
 	_gift(viewer, event, now) {
 		const cmds = [];
 
-		// A streakable gift still in progress is one tick of a held button, not
-		// a completed gift. Acting on it fires the effect twenty times and
-		// counts the coins twenty times over.
-		if (event.giftKind === 1 && !event.repeatEnd) return cmds;
-
+		// No streak filtering and no unit-price arithmetic here: the contract
+		// guarantees one event per completed gift, with `coins` already the
+		// total. Every consumer doing that itself was the same rule in three
+		// places, free to drift — and a drift between what the scene shows and
+		// what the server banks means a viewer is promoted on screen and demoted
+		// again tomorrow.
 		const record = this.registry.get(viewer.uniqueId);
 		if (!record) return cmds; // _touch always creates one; defensive only
 
 		const before = tierForCoins(record.coins, this.cfg);
-		// giftValue is a UNIT price in the current contract — multiply here.
-		// When the contract starts sending a total, drop the multiplication.
-		record.coins += (event.giftValue ?? 0) * (event.repeatCount ?? 1);
+		record.coins += event.coins ?? 0;
 		const after = tierForCoins(record.coins, this.cfg);
 
 		const fish = this.active.get(viewer.uniqueId);
@@ -143,9 +142,9 @@ export class AquariumEngine {
 		cmds.push({
 			op: "effect",
 			id: viewer.uniqueId,
-			preset: this.cfg.giftEffects[event.giftType] ?? this.cfg.giftEffects.small,
+			preset: this.cfg.giftEffects[event.tier] ?? this.cfg.giftEffects.small,
 			giftName: event.giftName,
-			count: event.repeatCount ?? 1,
+			count: event.count ?? 1,
 		});
 
 		return cmds;

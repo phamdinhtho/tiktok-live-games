@@ -74,10 +74,11 @@ fish comes back at the tier they earned.
   from `roomClients` applies: a collection with no eviction path is a leak, and
   here it is a leak in a file rather than in RAM.
 
-**Contract impact** — none. The engine consumes existing `tiktok_*` payloads. It
-does work around contract gap 1 by ignoring `giftKind === 1 && !repeatEnd`, and
-gap 2 by multiplying `giftValue * repeatCount` itself. Both workarounds should be
-deleted when the contract is fixed; they are marked in the source.
+**Contract impact** — the engine initially worked around two contract gaps by
+filtering mid-streak gifts and multiplying a unit price itself. That put the same
+rule in two tiers, free to drift — and a drift between what the scene shows and
+what the server banks promotes a viewer on screen and demotes them tomorrow. Both
+gaps were closed in the normalizer instead, and the workarounds are gone.
 
 **Privacy** — this is the real change. In-memory state for five minutes is
 transient processing. A file holding viewer ids, display names and avatar URLs

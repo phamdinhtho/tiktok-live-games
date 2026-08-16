@@ -40,8 +40,9 @@ Read @docs/contract.md and @docs/upstream.md first.
 - **Identity key.** `uniqueId`, never `nickname`. Nicknames are editable, not
   unique, and contain spaces and emoji — which also breaks any DOM id built from
   one.
-- **Streaks.** A gift with `giftKind === 1 && !repeatEnd` is mid-streak. Firing
-  an effect on it means one held button produces twenty effects.
+- **Streak logic in a view.** There should be none — the normalizer collapses
+  streaks and sends `coins` as a total. A view filtering gift events, or
+  multiplying a unit price, means that rule has escaped the boundary again.
 - **Engine/renderer split.** No DOM or canvas references in the engine; no state
   in the renderer.
 - **OBS requirements.** Transparent background, `overflow: hidden`, no audio,

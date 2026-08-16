@@ -85,10 +85,10 @@ Full env-var table and OBS debugging: @docs/local-dev.md
 - No TypeScript, no build step, no linter config, no CI. Tests run on Node's
   built-in runner and currently cover `src/filter/` only.
   Frontend is served straight from `public/` by `express.static`.
-- Contract has two known gaps — gift streaks are not collapsed and `giftValue`
-  is per-unit rather than a total. Both documented in @docs/contract.md.
-- `horse-racing` is the inherited demo overlay. The product we are building is a
-  club scene; horse-racing stays as a working reference until it is replaced.
+- The gift contract is settled: one event per completed gift, `coins` already
+  the total, tiered on that total. No view needs to know streaks exist.
+- `horse-racing` is the inherited demo overlay; `aquarium` is the product. Both
+  run.
 
 ## Reference
 
@@ -110,10 +110,13 @@ Rebuilding the overlay layer as a club scene.
 - [x] Vietnamese comment filter — structural patterns live, wordlist empty
       pending real data
 - [x] Aquarium engine — identity, capacity, TTL, tier ladder, persistence seam
-- [ ] Aquarium renderer (Canvas 2D first; measure before reaching for PixiJS)
-- [ ] Decide persistence storage + retention for the fish registry
-- [ ] Record a live Vietnamese stream → populate `BLOCKLIST.exact`
-- [ ] Collapse gift streaks (contract gap 1)
+- [x] Aquarium renderer — Canvas 2D, measured at 120 fish; PixiJS not needed
+- [x] Persistence — JSON per room, 90-day retention, 5000-record cap
+- [x] Collapse gift streaks and send `coins` as a total (contract gaps closed)
+- [x] `tiktok_join` — entering the room is enough to appear
+- [ ] Record a live Vietnamese stream → populate `BLOCKLIST.exact`, recalibrate
+      the mock's event mix, confirm real avatar and gift shapes
+- [ ] `?safe=1` on the dashboard so a streamer can toggle it without editing URLs
 
 The scene target changed from a club to an aquarium — see @docs/adr/002-aquarium-scene.md
 for the four axes behind that call. `horse-racing` stays until the aquarium works.

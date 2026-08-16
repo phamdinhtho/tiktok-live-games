@@ -20,8 +20,9 @@ Decide and write down:
 - Is this a new event, or new fields on an existing one?
 - Exact shape, with types and a real example payload.
 - Which values are **pre-computed by the backend**? Anything every overlay would
-  otherwise derive identically belongs upstream. (See gap 2 in the contract:
-  `giftValue` is per-unit and the frontend multiplies. Don't repeat that.)
+  otherwise derive identically belongs upstream. Gift totals and streak
+  collapsing were briefly left to consumers, ended up implemented in two tiers,
+  and had to be pulled back into the normalizer. Don't repeat that.
 - Is this a **breaking change**? Renaming or removing a field is. If so, plan the
   three-step migration — add alongside, move consumers, delete old — because an
   OBS source may be open across a server restart and both shapes must be valid

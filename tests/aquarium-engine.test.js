@@ -27,15 +27,18 @@ const viewer = (n, over = {}) => ({
 
 const chat = (n, comment = "hi") => ({ type: "chat", user: viewer(n), comment });
 const like = (n, count = 3) => ({ type: "like", user: viewer(n), count });
+/**
+ * A contract-shaped gift: one event per completed gift, `coins` already the
+ * total. Streak collapsing happens in the normalizer, not here.
+ */
 const gift = (n, over = {}) => ({
 	type: "gift",
 	user: viewer(n),
 	giftName: "Rose",
-	giftValue: 1,
-	repeatCount: 1,
-	giftType: "small",
-	giftKind: 0,
-	repeatEnd: true,
+	count: 1,
+	unitCoins: 1,
+	coins: 1,
+	tier: "small",
 	...over,
 });
 
@@ -133,15 +136,15 @@ describe("reward latency — a gift lands immediately", () => {
 
 	it("scales the effect preset with the gift tier", () => {
 		const e = new AquariumEngine();
-		const [small] = ops(e.apply(gift(1, { giftType: "small" })), "effect");
-		const [large] = ops(e.apply(gift(2, { giftType: "large" })), "effect");
+		const [small] = ops(e.apply(gift(1, { tier: "small" })), "effect");
+		const [large] = ops(e.apply(gift(2, { tier: "large" })), "effect");
 		assert.equal(small.preset.type, "sparkle");
 		assert.equal(large.preset.type, "spotlight");
 	});
 
 	it("promotes across the tier boundary in one step", () => {
 		const e = new AquariumEngine();
-		const cmds = e.apply(gift(1, { giftValue: 100, giftType: "large" }));
+		const cmds = e.apply(gift(1, { coins: 100, tier: "large" }));
 		const [promote] = ops(cmds, "promote");
 		assert.equal(promote.from, "fry");
 		assert.equal(promote.to, "koi");
@@ -149,39 +152,26 @@ describe("reward latency — a gift lands immediately", () => {
 
 	it("does not emit promote when the tier is unchanged", () => {
 		const e = new AquariumEngine();
-		e.apply(gift(1, { giftValue: 200 }));
-		const cmds = e.apply(gift(1, { giftValue: 1 }));
+		e.apply(gift(1, { coins: 200 }));
+		const cmds = e.apply(gift(1, { coins: 1 }));
 		assert.equal(ops(cmds, "promote").length, 0);
 		assert.equal(ops(cmds, "effect").length, 1);
 	});
-});
 
-describe("gift streaks", () => {
-	it("ignores ticks of a streak still in progress", () => {
+	it("banks the total, not the unit price", () => {
+		// A 20x Rose streak arrives as one event worth 20 coins. Reading
+		// unitCoins here would bank 1 and mis-tier the whole streak.
 		const e = new AquariumEngine();
-		for (let i = 1; i < 20; i++) {
-			const cmds = e.apply(gift(1, { giftKind: 1, repeatEnd: false, repeatCount: i }));
-			assert.equal(ops(cmds, "effect").length, 0, `tick ${i} fired an effect`);
-		}
-		assert.equal(e.registry.get("u1").coins, 0);
-	});
-
-	it("counts the whole streak once, on the terminating event", () => {
-		const e = new AquariumEngine();
-		for (let i = 1; i < 20; i++) {
-			e.apply(gift(1, { giftKind: 1, repeatEnd: false, repeatCount: i }));
-		}
-		const cmds = e.apply(gift(1, { giftKind: 1, repeatEnd: true, repeatCount: 20, giftValue: 1 }));
-		assert.equal(ops(cmds, "effect").length, 1);
-		// 20 units at 1 coin — not 1, and not 190 from summing every tick.
+		e.apply(gift(1, { count: 20, unitCoins: 1, coins: 20, tier: "medium" }));
 		assert.equal(e.registry.get("u1").coins, 20);
+		assert.equal(e.active.get("u1").tier, "gold");
 	});
 
-	it("still spawns a fish for a viewer whose only event is a mid-streak tick", () => {
-		// Presence must not depend on the gift being complete.
+	it("labels the effect with the unit count", () => {
 		const e = new AquariumEngine();
-		const cmds = e.apply(gift(1, { giftKind: 1, repeatEnd: false }));
-		assert.equal(ops(cmds, "spawn").length, 1);
+		const [fx] = ops(e.apply(gift(1, { count: 20, coins: 20 })), "effect");
+		assert.equal(fx.count, 20);
+		assert.equal(fx.giftName, "Rose");
 	});
 });
 
@@ -238,7 +228,7 @@ describe("TTL", () => {
 
 	it("keeps the earned record after the fish leaves", () => {
 		const e = new AquariumEngine();
-		e.apply(gift(1, { giftValue: 150 }), 0);
+		e.apply(gift(1, { coins: 150 }), 0);
 		e.sweep(CONFIG.activeTTL + 1);
 
 		assert.equal(e.stats().active, 0);
@@ -248,7 +238,7 @@ describe("TTL", () => {
 
 	it("restores the earned tier when the viewer comes back", () => {
 		const e = new AquariumEngine();
-		e.apply(gift(1, { giftValue: 150 }), 0);
+		e.apply(gift(1, { coins: 150 }), 0);
 		e.sweep(CONFIG.activeTTL + 1);
 
 		const [spawn] = ops(e.apply(chat(1), CONFIG.activeTTL + 2), "spawn");
@@ -262,7 +252,7 @@ describe("TTL", () => {
 describe("persistence", () => {
 	it("round-trips earned state through JSON", () => {
 		const a = new AquariumEngine();
-		a.apply(gift(1, { giftValue: 1200 }));
+		a.apply(gift(1, { coins: 1200 }));
 		a.apply(chat(2));
 
 		const b = new AquariumEngine();
@@ -296,7 +286,7 @@ describe("persistence", () => {
 
 	it("forget() removes both the fish and the record", () => {
 		const e = new AquariumEngine();
-		e.apply(gift(1, { giftValue: 500 }));
+		e.apply(gift(1, { coins: 500 }));
 
 		const cmds = e.forget("u1");
 		assert.equal(ops(cmds, "despawn")[0].reason, "forgotten");

@@ -47,6 +47,8 @@ TikTokBridge.on("chat", (d) => run(engine.apply({ ...d, type: "chat" })));
 TikTokBridge.on("gift", (d) => run(engine.apply({ ...d, type: "gift" })));
 TikTokBridge.on("like", (d) => run(engine.apply({ ...d, type: "like" })));
 TikTokBridge.on("share", (d) => run(engine.apply({ ...d, type: "share" })));
+// Entering the room is enough to get a fish — the lowest barrier there is.
+TikTokBridge.on("join", (d) => run(engine.apply({ ...d, type: "join" })));
 
 TikTokBridge.on("disconnected", () => console.warn("[aquarium] disconnected"));
 TikTokBridge.on("reconnecting", (d) =>

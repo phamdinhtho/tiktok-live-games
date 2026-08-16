@@ -52,8 +52,9 @@ For each field access on an event payload:
 ## Scan 3 — Computation on the wrong tier
 
 - Frontend computing something every client computes identically — a total, a
-  tier, a ranking. It belongs in the backend.
-  (Known live example: `giftValue * repeatCount`. Contract gap 2.)
+  tier, a ranking. It belongs in the backend. This has happened once already:
+  gift totals and streak filtering lived in two tiers at once until the contract
+  absorbed them.
 - Backend formatting for display — dates, UI strings, localized text. That pins
   the backend to one presentation.
 - The same business rule implemented on both tiers, free to drift apart.

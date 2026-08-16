@@ -99,7 +99,7 @@ class RaceEngine {
 
 	/**
 	 * Process a gift event.
-	 * @param {{giftId: number, giftValue: number, user: {uniqueId: string, nickname: string}}} data
+	 * @param {{giftId: number, giftName: string, coins: number, count: number, user: {uniqueId: string, nickname: string}}} data
 	 */
 	handleGift(data) {
 		const { phase } = this.state;
@@ -114,7 +114,10 @@ class RaceEngine {
 			const laneCount = this.state.lanes.length;
 			// Name-based mapping (priority) with giftId fallback
 			const laneIdx = this.config.giftToLane(data.giftName, data.giftId, laneCount);
-			const distance = this.config.giftToDistance(data.giftValue);
+			// `coins` is the total for the whole gift. Previously this read a
+			// per-unit price, so a 20-gift streak moved the horse as far as one
+			// Rose did.
+			const distance = this.config.giftToDistance(data.coins);
 
 			this._moveLane(laneIdx, distance, data.user, data);
 

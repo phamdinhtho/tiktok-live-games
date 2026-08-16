@@ -101,13 +101,13 @@ export function normalizeShare(raw) {
 }
 
 /**
- * Categorize gift by diamond value.
- * @param {number} value - Diamond count
+ * Categorize a gift by its TOTAL diamond value, not the unit price.
+ * @param {number} coins - Total diamonds for the whole gift
  * @returns {"small"|"medium"|"large"}
  */
-export function categorizeGift(value) {
-	if (value >= 100) return "large";
-	if (value >= 10) return "medium";
+export function categorizeGift(coins) {
+	if (coins >= 100) return "large";
+	if (coins >= 10) return "medium";
 	return "small";
 }
 
@@ -115,28 +115,53 @@ export function categorizeGift(value) {
  * Normalize gift event — the canonical shape for all consumers.
  * Adds giftId which was previously missing.
  *
- * `giftKind` and `repeatEnd` are passed through raw so the streak collapser can
- * do its job downstream. `giftKind === 1` means streakable: TikTok fires one
- * event per tick while the sender holds the button, and only the final one
- * carries `repeatEnd: true` with the true `repeatCount`.
+ * Collapses streaks and returns `null` for a tick that is not the end of one.
+ *
+ * `giftType === 1` upstream means the gift is streakable: while the sender holds
+ * the button TikTok emits one message per tick with a rising `repeatCount`, and
+ * only the last carries `repeatEnd`. Forwarding the ticks would make every
+ * consumer reimplement the same filter, and any consumer that forgot would fire
+ * its effect twenty times for one gift.
+ *
+ * `coins` is the total, not the unit price, for the same reason: every consumer
+ * would otherwise compute `unit * count` identically, and the one that forgot
+ * would tier a 20-gift streak as though it were a single Rose.
  *
  * @param {Object} raw - Raw gift event from tiktok-live-connector
- * @returns {{user: Object, giftId: number, giftName: string, giftValue: number, repeatCount: number, giftType: string, giftKind: number, repeatEnd: boolean, timestamp: number}}
+ * @returns {{user: Object, giftId: number, giftName: string, count: number, unitCoins: number, coins: number, tier: string, timestamp: number}|null}
  */
 export function normalizeGift(raw) {
 	const details = raw.giftDetails ?? raw.extendedGiftInfo ?? raw.gift ?? {};
-	const giftValue = Number(
+
+	const streakable = Number(details.giftType ?? raw.giftType ?? 0) === 1;
+	if (streakable && !raw.repeatEnd) return null;
+
+	const unitCoins = Number(
 		raw.diamondCount ?? details.diamondCount ?? raw.giftValue ?? 1,
 	);
+	const count = Number(raw.repeatCount ?? 1) || 1;
+	const coins = unitCoins * count;
+
 	return {
 		user: normalizeUser(raw),
 		giftId: Number(raw.giftId ?? details.giftId ?? 0),
 		giftName: raw.giftName || details.giftName || "Unknown Gift",
-		giftValue,
-		repeatCount: Number(raw.repeatCount ?? 1),
-		giftType: categorizeGift(giftValue),
-		giftKind: Number(details.giftType ?? raw.giftType ?? 0),
-		repeatEnd: Boolean(raw.repeatEnd),
+		count,
+		unitCoins,
+		coins,
+		tier: categorizeGift(coins),
+		timestamp: Date.now(),
+	};
+}
+
+/**
+ * Normalize a room-entry event.
+ * @param {Object} raw - Raw member event
+ * @returns {{user: Object, timestamp: number}}
+ */
+export function normalizeJoin(raw) {
+	return {
+		user: normalizeUser(raw),
 		timestamp: Date.now(),
 	};
 }

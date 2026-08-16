@@ -18,6 +18,7 @@ import {
 import {
 	normalizeChat,
 	normalizeGift,
+	normalizeJoin,
 	normalizeLike,
 	normalizeShare,
 } from "../lib/tiktokEventNormalizer.js";
@@ -190,24 +191,29 @@ class TikTokService {
 			connection.on(WebcastEvent.GIFT, (data) => {
 				this.updateActivity(username);
 				const payload = normalizeGift(data);
+				// null = a tick of a streak still in progress, already collapsed
+				// by the normalizer. Nothing to bank and nothing to emit.
+				if (!payload) return;
 
 				// Accumulate earned coins server-side: the browser source is
 				// torn down on every OBS scene switch, so it cannot be the
-				// thing that remembers. A streak still in progress is one tick
-				// of a held button, not a completed gift — counting it would
-				// bank the same gift a dozen times over.
-				if (!(payload.giftKind === 1 && !payload.repeatEnd)) {
-					registryStore.touch(
-						username,
-						payload.user,
-						payload.giftValue * payload.repeatCount,
-					);
-				}
+				// thing that remembers.
+				registryStore.touch(username, payload.user, payload.coins);
 
 				io.to(username).emit("tiktok_gift", payload);
 				console.log(
-					`[${username}] Gift: ${payload.giftName} x${payload.repeatCount} (${payload.giftType}, ${payload.giftValue}💎)`,
+					`[${username}] Gift: ${payload.giftName} x${payload.count} (${payload.tier}, ${payload.coins}💎)`,
 				);
+			});
+
+			/**
+			 * Handle room entry — the cheapest presence signal there is.
+			 * High volume, and repeated for the same viewer within a session,
+			 * so consumers must treat it as a touch rather than an arrival.
+			 */
+			connection.on(WebcastEvent.MEMBER, (data) => {
+				this.updateActivity(username);
+				io.to(username).emit("tiktok_join", normalizeJoin(data));
 			});
 
 			// ==========================================

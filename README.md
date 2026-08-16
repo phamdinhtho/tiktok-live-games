@@ -7,9 +7,9 @@ One Node process serves the API, the Socket.IO gateway and the frontend. No
 build step, no database. Multi-tenant: several streamers can share one server
 and never see each other's traffic.
 
-**Status:** the event pipeline is complete and tested. The club-scene overlay it
-exists for is not built yet — `horse-racing`, inherited from the upstream
-project, is the working reference in the meantime.
+**Status:** pipeline and the aquarium overlay both work end to end, driven by a
+mock source so no live stream is needed to develop. `horse-racing`, inherited
+from the upstream project, still runs as a second scene.
 
 ---
 
@@ -87,6 +87,9 @@ the streamer switches scenes.
 | --- | --- |
 | **Multi-tenant isolation** | Socket.IO room per streamer; every emit is room-scoped |
 | **Event normalizer** | Raw TikTok payloads → one stable shape. Views never see upstream fields |
+| **Gift streak collapsing** | A held gift button is one event with the true total, not twenty ticks |
+| **Persistent viewer standing** | Lifetime gift totals per room, restored across streams. 90-day retention |
+| **Aquarium overlay** | One fish per viewer, avatar attached. A comment is enough to appear |
 | **Content filter** | Comments and nicknames screened before emission — see `docs/moderation.md` |
 | **Mock source** | Four modes (random / stress / streak / replay) for offline development |
 | **Event recorder** | Captures raw events to JSONL for replay and for building the blocklist |
@@ -95,15 +98,7 @@ the streamer switches scenes.
 
 ### Known gaps
 
-Documented, not hidden. Both are in `docs/contract.md`:
-
-- **Gift streaks are not collapsed.** A held gift button fires one event per
-  tick; only the last carries `repeatEnd`. Consumers must ignore
-  `giftKind === 1 && !repeatEnd` until this is fixed.
-- **`giftValue` is a unit price, not a total**, and the tier is derived from it —
-  so a 20× Rose streak is still tagged `small`.
-
-The filter's wordlist is also empty by design. Structural spam (phone numbers,
+The filter's wordlist is empty by design. Structural spam (phone numbers,
 links, bare domains, emails, off-platform funnels) is caught without one; the
 profanity list is meant to be built from a real recording, not invented. See
 `docs/moderation.md`.

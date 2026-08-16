@@ -218,27 +218,37 @@ export class MockSource extends EventEmitter {
 	/**
 	 * Pick one event per tick.
 	 *
-	 * The gift slice is deliberately tiny (1%): a streakable gift expands into a
-	 * 5–20 event burst, so a "fair" 10% share would drown chat entirely. These
-	 * weights are a guess until Step 5 measures the real per-second mix on a
-	 * busy Vietnamese stream — recalibrate them from that dump.
+	 * Rough shape of a busy Vietnamese stream: likes dominate, chat is steady,
+	 * people come and go constantly, gifts are rare and shares rarer.
+	 *
+	 *   like 55% · chat 35% · join 8% · gift 1.5% · share 0.5%
+	 *
+	 * The gift slice stays small because one streakable gift is a 5–20 message
+	 * burst upstream even though the normalizer collapses it to one event.
+	 *
+	 * These are still a guess. Recalibrate from a real recording — that is what
+	 * `scripts/extract-comments.mjs` and the dumps are for.
 	 */
 	_randomEvent() {
 		if (this.stopped) return;
 		const r = Math.random();
 
-		if (r < 0.8) {
-			const spammy = Math.random() < this.spamRatio;
-			this.emit(WebcastEvent.CHAT, {
-				user: this._user(),
-				comment: spammy ? pick(SPAMMY_COMMENTS) : pick(COMMENTS),
-			});
-		} else if (r < 0.985) {
+		if (r < 0.55) {
 			this.emit(WebcastEvent.LIKE, {
 				user: this._user(),
 				likeCount: 1 + randInt(15),
 				totalLikeCount: 1000 + randInt(50000),
 			});
+		} else if (r < 0.9) {
+			const spammy = Math.random() < this.spamRatio;
+			this.emit(WebcastEvent.CHAT, {
+				user: this._user(),
+				comment: spammy ? pick(SPAMMY_COMMENTS) : pick(COMMENTS),
+			});
+		} else if (r < 0.98) {
+			// Room entries repeat for the same viewer within a session, which is
+			// exactly what consumers have to be idempotent against.
+			this.emit(WebcastEvent.MEMBER, { user: this._user() });
 		} else if (r < 0.995) {
 			this._gift();
 		} else {

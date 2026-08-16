@@ -104,8 +104,8 @@ const CONFIG = {
 	 * Convert gift diamond value to movement distance.
 	 * Tunable: base + multiplier * sqrt(value) gives diminishing returns on mega-gifts.
 	 */
-	giftToDistance(giftValue) {
-		return Math.round(5 + 3 * Math.sqrt(giftValue));
+	giftToDistance(coins) {
+		return Math.round(5 + 3 * Math.sqrt(coins));
 	},
 
 	/**
