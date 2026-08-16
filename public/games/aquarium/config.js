@@ -106,6 +106,26 @@ export const CONFIG = {
 	surge: { radius: 420, strength: 130 },
 
 	/**
+	 * The throne: a lit band at the top of the water that only the crowned fish
+	 * swims in.
+	 *
+	 * A badge does not work. A crown drawn on an avatar is a few pixels on a
+	 * phone screen, lost among 120 fish — and a prize nobody can see is a prize
+	 * nobody competes for.
+	 *
+	 * Position carries it instead: the king swims alone, above everyone, under a
+	 * beam of light. Emptiness around a subject is the strongest emphasis there
+	 * is, which is why commoners are pushed OUT of this band rather than
+	 * gathered around it — a crowd would bury the king again.
+	 */
+	throne: {
+		top: 150,
+		bottom: 360,
+		/** How firmly commoners are kept below. Gentle — a drift, not a wall. */
+		clearance: 0.05,
+	},
+
+	/**
 	 * Lowest lifetime total that can wear the crown.
 	 *
 	 * The crown is the scarcity layer, and it exists because thresholds alone

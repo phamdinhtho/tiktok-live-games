@@ -179,6 +179,13 @@ export class AquariumRenderer {
 		if (this.fish.has(data.id)) return;
 		this.fish.set(data.id, {
 			...data,
+			// Dropped in from above rather than faded in on the spot. Appearing
+			// out of nowhere reads as a rendering artifact; falling in and
+			// splashing reads as somebody arriving, which is what the event
+			// actually is.
+			y: -60 - Math.random() * 140,
+			entering: true,
+			vy: 0,
 			// Motion state lives here, not in the engine: it is presentation.
 			targetX: data.x,
 			targetY: data.y,
@@ -217,6 +224,12 @@ export class AquariumRenderer {
 		// simply teleports and nobody sees it change hands.
 		next.glowUntil = performance.now() + 3000;
 		this.fx.push({ kind: "burst", x: next.x, y: next.y, born: performance.now(), ms: 1200 });
+
+		// Send them up to the throne now. The rise is the coronation — waiting
+		// for the current swim target to be reached would hide it entirely.
+		const th = this.cfg.throne;
+		next.targetY = th.top + Math.random() * (th.bottom - th.top);
+		next.targetX = this.canvas.width / 2 + (Math.random() - 0.5) * 400;
 	}
 
 	_bubble(c) {
@@ -444,23 +457,78 @@ export class AquariumRenderer {
 		// give a slow swell that reads as drifting rather than as a beat.
 		this.pulse = this.beatMs ? (1 - ((t % this.beatMs) / this.beatMs)) ** 3 : 0;
 
-		const swim = (f, speed) => {
+		const th = this.cfg.throne;
+
+		/**
+		 * @param {Object} f
+		 * @param {number} speed
+		 * @param {"king"|"commoner"|"ambient"} role
+		 */
+		const swim = (f, speed, role = "ambient") => {
 			const dx = f.targetX - f.x;
 			const dy = f.targetY - f.y;
 			if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
 				f.targetX = w.left + Math.random() * (w.right - w.left);
-				f.targetY = w.top + Math.random() * (w.bottom - w.top);
+				// The king patrols the throne band; everyone else picks a spot
+				// below it, so the band stays empty for whoever holds it.
+				f.targetY =
+					role === "king"
+						? th.top + Math.random() * (th.bottom - th.top)
+						: th.bottom + Math.random() * (w.bottom - th.bottom);
 			}
-			f.x += dx * 0.004 * speed;
-			f.y += dy * 0.004 * speed;
+
+			// A king still heading somewhere below the band would take the rest
+			// of its journey to get up there. Redirect immediately.
+			if (role === "king" && f.targetY > th.bottom) {
+				f.targetY = th.top + Math.random() * (th.bottom - th.top);
+			}
+			// Rising to the throne is an event; patrolling it is a state. The top
+			// tiers are the slowest by design, which would turn a coronation
+			// into a half-minute crawl — so the climb gets its own pace and the
+			// fish settles back to stately once it arrives.
+			const eff = role === "king" && f.y > th.bottom ? Math.max(speed, 2.2) : speed;
+
+			f.x += dx * 0.004 * eff;
+			f.y += dy * 0.004 * eff;
+
+			// Anyone but the king who is still inside the band drifts down out
+			// of it, rather than being teleported — includes fish that were
+			// already up there when the crown changed hands.
+			if (role !== "king" && f.y < th.bottom) {
+				f.y += (th.bottom - f.y) * th.clearance;
+			}
+
 			f.dir = dx >= 0 ? 1 : -1;
-			f.wobble += 0.05 * speed;
+			f.wobble += 0.05 * eff;
 		};
 
 		for (const f of this.ambient) swim(f, 0.8);
 		for (const f of this.fish.values()) {
 			const tier = tierForCoins(f.coins, this.cfg);
-			swim(f, tier.speed);
+
+			// Falling in. Skips the swim entirely — a fish in mid-air should not
+			// be steering, and the throne clearance must not shove it sideways
+			// before it has even landed.
+			if (f.entering) {
+				f.vy += 1.15;
+				f.y += f.vy;
+				f.wobble += 0.12;
+				if (f.y >= w.top) {
+					f.entering = false;
+					f.vy = 0;
+					f.y = w.top;
+					this.fx.push({
+						kind: "splash",
+						x: f.x,
+						y: w.top,
+						born: t,
+						ms: 900,
+					});
+				}
+				continue;
+			}
+
+			swim(f, tier.speed, f.crowned ? "king" : "commoner");
 
 			// Shockwave displacement lives beside the swim target rather than
 			// replacing it, so a push never fights the pathfinding or strands a
@@ -496,6 +564,7 @@ export class AquariumRenderer {
 		ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
 		this._drawBackground(t);
+		this._drawThrone(t);
 
 		for (const f of this.ambient) this._drawAmbient(f);
 
@@ -542,6 +611,54 @@ export class AquariumRenderer {
 
 		this._drawCaustics(t);
 		if (opaque) this._drawTankFurniture();
+	}
+
+	/**
+	 * The throne: a shaft of light from the surface onto the band where the
+	 * king swims, following them across the tank.
+	 *
+	 * Drawn under every fish so it lights the water rather than washing anyone
+	 * out, and only when the crown is actually held — an empty spotlight would
+	 * advertise a prize that is not there.
+	 *
+	 * @param {number} t
+	 */
+	_drawThrone(t) {
+		const king = [...this.fish.values()].find((f) => f.crowned);
+		if (!king) return;
+
+		const { ctx } = this;
+		const th = this.cfg.throne;
+		const x = king.x + (king.pushX ?? 0);
+		const sway = Math.sin(t / 1400) * 18;
+
+		ctx.save();
+
+		// The beam: a wedge widening from the surface down past the band.
+		const beam = ctx.createLinearGradient(0, 0, 0, th.bottom + 140);
+		beam.addColorStop(0, "rgba(255,224,150,0.30)");
+		beam.addColorStop(0.55, "rgba(255,224,150,0.13)");
+		beam.addColorStop(1, "rgba(255,224,150,0)");
+		ctx.fillStyle = beam;
+		ctx.beginPath();
+		ctx.moveTo(x - 70 + sway * 0.3, 0);
+		ctx.lineTo(x + 70 + sway * 0.3, 0);
+		ctx.lineTo(x + 240 + sway, th.bottom + 140);
+		ctx.lineTo(x - 240 + sway, th.bottom + 140);
+		ctx.closePath();
+		ctx.fill();
+
+		// A pool of light where the king actually is, so the eye lands there
+		// and not on the ceiling.
+		const pool = ctx.createRadialGradient(x, king.y, 10, x, king.y, 230);
+		pool.addColorStop(0, "rgba(255,224,150,0.22)");
+		pool.addColorStop(1, "rgba(255,224,150,0)");
+		ctx.fillStyle = pool;
+		ctx.beginPath();
+		ctx.arc(x, king.y, 230, 0, Math.PI * 2);
+		ctx.fill();
+
+		ctx.restore();
 	}
 
 	/** Slow drifting light bands. Cheap, and stops the water reading as flat. */
@@ -666,6 +783,9 @@ export class AquariumRenderer {
 
 		const sprite = this._bodySprites.get(f.tier);
 		ctx.save();
+		// Nose down while falling, steepening with speed. A fish drifting in
+		// horizontally does not look like it is falling.
+		if (f.entering) ctx.rotate(Math.min(f.vy / 26, 1) * 1.15 * f.dir);
 		if (sprite) {
 			// The tier's scale is already baked into the sprite; only mirroring
 			// and the beat are applied here.
@@ -702,31 +822,60 @@ export class AquariumRenderer {
 		const { ctx } = this;
 		const r = 19 * scale;
 		const ax = 8 * scale * f.dir;
-		const ay = -2 * scale - r - 7 * scale;
-		const w = 15 * scale;
-		const h = 11 * scale;
+		// Sized against the avatar, not against the tier: the crown has to read
+		// on a phone, and at the old 15px it was a gold speck.
+		const w = 30 * scale;
+		const h = 22 * scale;
+		const ay = -2 * scale - r - h - 4 * scale;
 		// A slow bob, independent of the beat, so the crown reads as its own
 		// thing rather than as part of the body animation.
-		const float = Math.sin(t / 420) * 1.6 * scale;
+		const float = Math.sin(t / 420) * 2.5 * scale;
 
 		ctx.save();
 		ctx.translate(ax, ay + float);
 
+		// Its own halo, so it stays visible against a busy tank.
+		const halo = 3.1 * w;
+		ctx.globalAlpha = 0.75;
+		ctx.drawImage(this._glow, -halo / 2, -halo / 2, halo, halo);
+		ctx.globalAlpha = 1;
+
+		// Gold dust orbiting the crown. Motion is what the eye catches first in
+		// a scene where everything else is already moving steadily.
+		ctx.fillStyle = "#fff0b8";
+		for (let i = 0; i < 5; i++) {
+			const a = t / 620 + (i / 5) * Math.PI * 2;
+			const rad = w * 1.5 + Math.sin(t / 380 + i) * w * 0.22;
+			ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t / 300 + i * 1.7);
+			ctx.beginPath();
+			ctx.arc(Math.cos(a) * rad, Math.sin(a) * rad * 0.55, 2.6 * scale, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		ctx.globalAlpha = 1;
+
 		ctx.beginPath();
 		ctx.moveTo(-w, h);
-		ctx.lineTo(-w, -h * 0.4);
-		ctx.lineTo(-w * 0.5, h * 0.15);
+		ctx.lineTo(-w, -h * 0.35);
+		ctx.lineTo(-w * 0.5, h * 0.2);
 		ctx.lineTo(0, -h);
-		ctx.lineTo(w * 0.5, h * 0.15);
-		ctx.lineTo(w, -h * 0.4);
+		ctx.lineTo(w * 0.5, h * 0.2);
+		ctx.lineTo(w, -h * 0.35);
 		ctx.lineTo(w, h);
 		ctx.closePath();
 
 		ctx.fillStyle = "#ffd24a";
 		ctx.fill();
-		ctx.lineWidth = 2.5;
+		ctx.lineWidth = 3;
 		ctx.strokeStyle = OUTLINE;
 		ctx.stroke();
+
+		// Jewels along the band.
+		ctx.fillStyle = "#e0533d";
+		for (const jx of [-w * 0.55, 0, w * 0.55]) {
+			ctx.beginPath();
+			ctx.arc(jx, h * 0.45, 3.4 * scale, 0, Math.PI * 2);
+			ctx.fill();
+		}
 
 		ctx.restore();
 	}
@@ -1199,6 +1348,34 @@ export class AquariumRenderer {
 				ctx.arc(x, y - age * 160, 4 + age * 3, 0, Math.PI * 2);
 				ctx.fill();
 				break;
+
+			case "splash": {
+				// Rings flattened against the surface, plus droplets thrown up
+				// and pulled back down. Without the droplets it reads as a
+				// ripple rather than an impact.
+				ctx.strokeStyle = "#dff1ff";
+				ctx.lineWidth = 4 * (1 - age);
+				for (const mul of [1, 0.62]) {
+					ctx.globalAlpha = (1 - age) * 0.85;
+					ctx.beginPath();
+					ctx.ellipse(x, y, (14 + age * 90) * mul, (5 + age * 22) * mul, 0, 0, Math.PI * 2);
+					ctx.stroke();
+				}
+
+				ctx.fillStyle = "#eaf7ff";
+				for (let i = 0; i < 7; i++) {
+					const dir = i % 2 ? 1 : -1;
+					const spread = (0.35 + (i % 4) * 0.3) * dir;
+					// A parabola: up fast, then down. age*age is the fall.
+					const dx = spread * 110 * age;
+					const dy = -70 * age + 150 * age * age;
+					ctx.globalAlpha = 1 - age;
+					ctx.beginPath();
+					ctx.arc(x + dx, y + dy, 3.6 * (1 - age * 0.5), 0, Math.PI * 2);
+					ctx.fill();
+				}
+				break;
+			}
 		}
 
 		if (e.label && age < 0.7) {

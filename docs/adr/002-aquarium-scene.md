@@ -66,6 +66,23 @@ being contested.
 The crown sits on the avatar rather than above the name plate, so it survives the
 name fading when that viewer goes quiet: a king who stops talking is still king.
 
+**A badge was not enough.** The first version drew a small crown on the avatar
+and it disappeared into a pond of 120 fish — on a phone screen it was a gold
+speck. A prize nobody can see is a prize nobody competes for, and competition is
+the entire purpose.
+
+Position carries it instead. The king patrols a lit band at the top of the tank
+and **everyone else is pushed out of it**, so they swim alone, above the crowd,
+under a beam from the surface. Emptiness around a subject is the strongest
+emphasis available — which is why the commoners are repelled rather than
+gathered into a court, since a crowd would simply bury the king again.
+
+The ascent is given its own speed. The top tiers are the slowest by design, so a
+newly crowned leviathan took about half a minute to climb and the coronation was
+invisible. Rising to the throne is an event and patrolling it is a state: the
+climb runs at its own pace and settles back to stately on arrival. 30 seconds
+became 4.
+
 This also stays clear of the coercion line in `docs/upstream.md` — a crown on a
 fish is a status display, where a "500 coins to take the crown" counter would be
 a progress bar aimed at spending.
