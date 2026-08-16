@@ -16,6 +16,7 @@ import { Server } from "socket.io";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 import tiktokService from "./services/TikTokService.js";
+import { closeAllDumps } from "./lib/eventDump.js";
 
 // ES Module equivalent of __dirname
 const __filename = fileURLToPath(import.meta.url);
@@ -69,6 +70,33 @@ app.get("/api/health", (req, res) => {
  */
 app.get("/api/stats", (req, res) => {
   res.json(tiktokService.getStats());
+});
+
+/**
+ * Fire a hand-built event into a mock room.
+ * Only reachable when MOCK=1 — this is a dev affordance for testing a specific
+ * gift effect on demand, not a production endpoint.
+ *
+ * @route POST /api/mock/fire
+ * @body {{room: string, event: string, data: Object}}
+ */
+app.post("/api/mock/fire", (req, res) => {
+  if (process.env.MOCK !== "1") {
+    return res.status(403).json({ error: "Mock mode is off (set MOCK=1)" });
+  }
+
+  const { room, event, data } = req.body ?? {};
+  if (!room || !event) {
+    return res.status(400).json({ error: "room and event are required" });
+  }
+
+  const connection = tiktokService.getConnection(String(room).toLowerCase());
+  if (!connection?.fire) {
+    return res.status(404).json({ error: `No mock source in room "${room}"` });
+  }
+
+  connection.fire(event, data ?? {});
+  res.json({ ok: true, room, event });
 });
 
 // ==========================================
@@ -181,6 +209,7 @@ process.on("SIGINT", () => {
   stats.connections.forEach((username) => {
     tiktokService.disconnect(username);
   });
+  closeAllDumps();
 
   server.close(() => {
     console.log("[Server] Goodbye!");

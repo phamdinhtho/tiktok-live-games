@@ -11,6 +11,11 @@ logs/
 *.log
 npm-debug.log*
 
+# Recorded event dumps.
+# These contain real viewers' nicknames, comments and avatar URLs. Public data,
+# but not ours to redistribute — keep them local.
+fixtures/*.jsonl
+
 # OS files
 .DS_Store
 Thumbs.db

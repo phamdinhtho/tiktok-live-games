@@ -22,6 +22,24 @@ import {
 	normalizeShare,
 } from "../lib/tiktokEventNormalizer.js";
 import { getDelay, shouldRetry, sleep } from "../lib/tiktokReconnectPolicy.js";
+import { closeDump, recordEvent } from "../lib/eventDump.js";
+import { MockSource, mockConfigFromEnv } from "../sources/MockSource.js";
+
+/**
+ * Events captured when DUMP_EVENTS=1.
+ * Deliberately wider than the set the service forwards: MEMBER and FOLLOW are
+ * not wired to the overlay yet, but the club scene will want them, and a real
+ * recording session is the only chance to learn their shape.
+ */
+const DUMPED_EVENTS = [
+	WebcastEvent.CHAT,
+	WebcastEvent.LIKE,
+	WebcastEvent.GIFT,
+	WebcastEvent.SHARE,
+	WebcastEvent.MEMBER,
+	WebcastEvent.FOLLOW,
+	WebcastEvent.SOCIAL,
+];
 
 class TikTokService {
 	constructor() {
@@ -48,6 +66,13 @@ class TikTokService {
 		 * @type {Map<string, {attempting: boolean, attempt: number}>}
 		 */
 		this.reconnectState = new Map();
+
+		/**
+		 * Usernames we are tearing down on purpose. The DISCONNECTED handler
+		 * consumes this so a deliberate shutdown never schedules a reconnect.
+		 * @type {Set<string>}
+		 */
+		this.intentionalDisconnects = new Set();
 
 		// Cleanup interval - check for inactive connections every minute
 		this.cleanupInterval = setInterval(
@@ -78,15 +103,34 @@ class TikTokService {
 		console.log(`[TikTokService] Creating new connection for: ${username}`);
 
 		try {
-			// Create new TikTok Live connection
-			const connection = new TikTokLiveConnection(username, {
-				// Skip the backlog TikTok replays on connect. Without this, every
-				// OBS scene refresh floods the overlay with hundreds of stale events.
-				processInitialData: false,
-				// Throws UserOfflineError instead of hanging when nobody is live.
-				fetchRoomInfoOnConnect: true,
-				enableExtendedGiftInfo: true,
-			});
+			// Create the event source. MockSource mirrors TikTokLiveConnection's
+			// surface, so every handler below is wired the same either way.
+			const mock = mockConfigFromEnv();
+			const connection = mock.enabled
+				? new MockSource({ username, ...mock })
+				: new TikTokLiveConnection(username, {
+						// Skip the backlog TikTok replays on connect. Without this, every
+						// OBS scene refresh floods the overlay with hundreds of stale events.
+						processInitialData: false,
+						// Throws UserOfflineError instead of hanging when nobody is live.
+						fetchRoomInfoOnConnect: true,
+						enableExtendedGiftInfo: true,
+					});
+
+			if (mock.enabled) {
+				console.log(
+					`[TikTokService] MOCK source for ${username} (mode=${mock.mode})`,
+				);
+			}
+
+			// Recording listeners are registered separately from the business
+			// handlers so the two never entangle, and so we can capture events
+			// the overlay does not consume yet.
+			if (process.env.DUMP_EVENTS === "1") {
+				for (const ev of DUMPED_EVENTS) {
+					connection.on(ev, (data) => recordEvent(username, ev, data));
+				}
+			}
 
 			// STREAM_END is a normal ending, not a failure — reconnecting into a
 			// room the streamer already closed is pointless and looks like abuse.
@@ -100,6 +144,9 @@ class TikTokService {
 
 			// Reset reconnect state on fresh connect
 			this.reconnectState.delete(username);
+			// Drop any stale teardown marker so it cannot suppress a later,
+			// genuine reconnect.
+			this.intentionalDisconnects.delete(username);
 
 			// ==========================================
 			// TIKTOK EVENT HANDLERS
@@ -173,6 +220,7 @@ class TikTokService {
 				// Auto-reconnect only when the drop was unintentional and someone
 				// is still watching.
 				if (streamEnded) return;
+				if (this.intentionalDisconnects.delete(username)) return;
 				const clientCount = this.getClientCount(username);
 				if (clientCount > 0) {
 					this._scheduleReconnect(username, io);
@@ -279,12 +327,16 @@ class TikTokService {
 
 		if (this.connections.has(username)) {
 			const { connection } = this.connections.get(username);
+			// Mark before tearing down: the connection fires DISCONNECTED as it
+			// closes, and that handler must not treat this as a dropped link.
+			this.intentionalDisconnects.add(username);
 			try {
 				connection.disconnect();
 			} catch (e) {
 				// Ignore disconnect errors
 			}
 			this.connections.delete(username);
+			closeDump(username);
 			console.log(`[TikTokService] Disconnected: ${username}`);
 		}
 	}
@@ -315,10 +367,19 @@ class TikTokService {
 	 */
 	removeClientFromRoom(username) {
 		const count = this.roomClients.get(username) || 0;
-		if (count > 0) {
-			this.roomClients.set(username, count - 1);
-			console.log(`[TikTokService] Room ${username}: ${count - 1} clients`);
+		if (count <= 0) return;
+
+		const remaining = count - 1;
+		if (remaining === 0) {
+			// Drop the key rather than storing a zero. `getClientCount` already
+			// reads a missing key as 0, so an empty room needs no entry — and
+			// keeping one grows this Map by one per username the process has
+			// ever served, which never shrinks.
+			this.roomClients.delete(username);
+		} else {
+			this.roomClients.set(username, remaining);
 		}
+		console.log(`[TikTokService] Room ${username}: ${remaining} clients`);
 	}
 
 	/**
@@ -355,7 +416,24 @@ class TikTokService {
 	}
 
 	/**
-	 * Get current service statistics
+	 * Get the live connection object for a room, if any.
+	 * Used by the mock control endpoint to fire hand-built events.
+	 *
+	 * @param {string} username - Room ID
+	 * @returns {TikTokLiveConnection|MockSource|null}
+	 */
+	getConnection(username) {
+		return this.connections.get(username)?.connection ?? null;
+	}
+
+	/**
+	 * Get current service statistics.
+	 *
+	 * `rooms` lists only rooms with at least one client — an emptied room is
+	 * removed rather than reported as 0. A username can therefore appear in
+	 * `connections` but not in `rooms`: that is a live upstream connection
+	 * inside its 5-minute grace period, waiting for OBS to come back.
+	 *
 	 * @returns {{activeConnections: number, connections: string[], rooms: Object}}
 	 */
 	getStats() {
