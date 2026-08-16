@@ -126,6 +126,28 @@ Persisted tiers live in `data/<room>.json`. To start from an empty pond, delete
 the file. It contains real viewers' ids, names and avatar URLs, so it is
 gitignored — see `docs/state.md`.
 
+## Browser requirements
+
+The overlay does not run in the browser you develop in. OBS embeds its own
+Chromium and lags desktop Chrome by years.
+
+What the overlay needs:
+
+| Feature | Notes |
+| --- | --- |
+| ES modules | `main.js` is `type="module"`. Without support it is **silently ignored** — no error, blank page |
+| Optional chaining / nullish coalescing | Syntax, so it fails at parse time, not at the call site |
+| Canvas 2D · `requestAnimationFrame` · WebSocket | |
+| `ctx.roundRect` | Polyfilled by `/lib/canvas-compat.js`, so not a requirement |
+
+`/lib/preflight.js` runs first on every overlay page and paints a red banner
+naming whatever is missing. Without it, an old browser produces a black
+rectangle indistinguishable from a crashed server or a wrong URL — and nobody
+opens a console inside OBS.
+
+Tested against OBS 30+. Older builds ship older Chromium; if one is too old the
+banner will say which feature is missing rather than leaving you guessing.
+
 ## Debugging inside OBS
 
 The overlay behaves differently in OBS than in Chrome: an older CEF build, some

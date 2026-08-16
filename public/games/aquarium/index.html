@@ -10,8 +10,10 @@
 <body>
   <div id="stage"></div>
 
-  <!-- Before the renderer: OBS's CEF may predate ctx.roundRect, and a missing
-       one throws rather than degrading. -->
+  <!-- Classic scripts, first and in this order. preflight reports a browser too
+       old to run the page at all; canvas-compat fills in what can be filled in.
+       Neither may use module syntax — they run before we know it is supported. -->
+  <script src="/lib/preflight.js"></script>
   <script src="/lib/canvas-compat.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script src="/lib/tiktok-bridge.js"></script>
