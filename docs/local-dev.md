@@ -31,6 +31,7 @@ username is not resolved against TikTok, so any string works.
 | `MOCK_FILE` | — | JSONL dump to replay in `replay` mode |
 | `DUMP_EVENTS` | off | `1` records every raw event to `fixtures/<username>.jsonl` |
 | `DUMP_DIR` | `fixtures` | Where dumps are written |
+| `REGISTRY_DIR` | `data` | Where persisted viewer registries are written |
 
 The `.env.mock*` files hold these for the npm scripts. They contain no secrets
 and are committed on purpose.
@@ -92,6 +93,26 @@ $env:MOCK=1; $env:MOCK_MODE="replay"; $env:MOCK_FILE="fixtures/name.jsonl"; npm 
 
 See `fixtures/README.md`. Dumps contain real viewers' nicknames and comments and
 are gitignored — keep them local.
+
+## The aquarium overlay
+
+```
+http://localhost:3000/games/aquarium/index.html?id=<username>
+```
+
+| Parameter | Effect |
+| --- | --- |
+| `?id=` | Room to join. Any string in mock mode. |
+| `&debug=1` | FPS, population, cap and per-tier counts in the corner |
+| `&safe=1` | Nicknames only — no comment bubbles |
+
+`&debug=1` is how you decide whether Canvas 2D is enough. Run
+`npm run dev:mock:stress`, watch the FPS with 150 fish on screen, and only then
+consider vendoring PixiJS into `public/`.
+
+Persisted tiers live in `data/<room>.json`. To start from an empty pond, delete
+the file. It contains real viewers' ids, names and avatar URLs, so it is
+gitignored — see `docs/state.md`.
 
 ## Debugging inside OBS
 

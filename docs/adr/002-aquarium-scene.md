@@ -1,0 +1,95 @@
+# ADR 002 — Aquarium as the first scene, on a shared entity engine
+
+- **Date:** 2026-08-16
+- **Status:** Accepted
+- **Tier:** frontend (with a pending backend decision on persistence)
+
+## Context
+
+The inherited `horse-racing` overlay works and is a useful reference, but it is
+weak where it matters most: **the viewer is not on screen.** They give a gift to
+"Vietnam", not to themselves. There is no "that one is me" moment — and that
+moment is what makes a scene spread.
+
+Four axes decide how compelling a scene is:
+
+| Axis | horse-racing | What is better |
+| --- | --- | --- |
+| Representation | 5 fixed lanes | one entity per viewer |
+| Reward latency | ~120s (a race) | under 2s |
+| Entry threshold | must send a gift to appear | a comment is enough |
+| Persistence | resets every round | state survives across streams |
+
+**The third axis is the one most often skipped and matters most.** If only
+gifters appear, you have written off 95% of the audience. Put everyone in the
+scene and let gifts make you *prominent* — presence is free, prominence is paid.
+That converts far better than gating presence behind payment.
+
+## Decision
+
+Build an **aquarium**: every viewer is a fish carrying their avatar; gifts change
+colour, size and finally promote the fish to a dragon.
+
+Chosen over the club scene as the first target because it scores best on the two
+axes that are hardest to retrofit — the lowest entry threshold (a comment gets
+you a fish) and the highest persistence (your fish is still there next stream) —
+and because it has **no win/lose state**, so nobody leaves because they lost.
+
+Implemented as a **pure engine plus a renderer**, with the engine owning
+identity, capacity, TTL, the tier ladder and eviction. The club scene is the same
+engine with different art and a different motion model; that is the cheapest way
+to add a second scene later.
+
+### Two lifetimes
+
+The engine distinguishes them, and the distinction is the scene:
+
+- **active** — fish currently swimming. Bounded by `maxFish` and `activeTTL`.
+- **registry** — what a viewer has earned. Outlives the swim, and once persisted,
+  the stream.
+
+Leaving the pond is not losing your place on the ladder. A returning viewer's
+fish comes back at the tier they earned.
+
+## Alternatives considered
+
+| Option | Why not |
+| --- | --- |
+| Club scene first | Same engine, but no persistence hook and no obvious progression ladder. Better as scene #2 once the engine is proven |
+| Keep iterating on horse-racing | It fails three of the four axes structurally, not incidentally. No amount of polish adds per-viewer representation to five fixed lanes |
+| Gift-gated presence | Simpler to build and far more legible on screen, but it discards the audience that converts later. Presence free, prominence paid |
+| PixiJS from the start | Deferred. Measure Canvas 2D under `dev:mock:stress` first — the project's own rule is measure, then optimise. Also, no build step means Pixi has to be vendored into `public/`, which is a cost worth paying only once a measurement demands it |
+
+## Consequences
+
+**Accepted costs**
+
+- A persistent pond is **empty on a new streamer's first stream** — exactly when
+  the scene most needs to look alive. Mitigated by `ambientFish`: non-viewer fish
+  that fill the water and are never counted against the cap.
+- Persistence only pays off with a **returning audience**. For a streamer without
+  one, the headline feature is invisible. This is a reason to keep the scene
+  attractive with zero history, not a reason to skip persistence.
+- The registry grows without bound unless a retention policy exists. The lesson
+  from `roomClients` applies: a collection with no eviction path is a leak, and
+  here it is a leak in a file rather than in RAM.
+
+**Contract impact** — none. The engine consumes existing `tiktok_*` payloads. It
+does work around contract gap 1 by ignoring `giftKind === 1 && !repeatEnd`, and
+gap 2 by multiplying `giftValue * repeatCount` itself. Both workarounds should be
+deleted when the contract is fixed; they are marked in the source.
+
+**Privacy** — this is the real change. In-memory state for five minutes is
+transient processing. A file holding viewer ids, display names and avatar URLs
+for months is a personal data store. `toJSON`/`restore`/`forget` exist for that
+reason: `forget(id)` is the deletion path, and it must stay wired up to whatever
+storage is chosen.
+
+**Revisit when**
+
+- A measurement under `dev:mock:stress` shows Canvas 2D cannot hold 150 fish at
+  30 FPS → move to PixiJS.
+- The registry passes a few thousand records → decide a retention window rather
+  than growing forever.
+- A second scene is requested → the engine should move out of
+  `public/games/aquarium/` into somewhere shared.

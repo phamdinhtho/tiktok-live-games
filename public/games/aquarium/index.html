@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>Bể cá — TikTok Live Overlay</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="stage"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/lib/tiktok-bridge.js"></script>
+  <!--
+    ES module, unlike horse-racing's global-script pattern. Browsers and OBS's
+    CEF support modules natively, no bundler needed — and it lets the Node test
+    suite import the exact same engine file the overlay runs.
+  -->
+  <script type="module" src="main.js"></script>
+</body>
+</html>

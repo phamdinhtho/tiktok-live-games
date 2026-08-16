@@ -1,0 +1,45 @@
+/*
+ * Aquarium overlay styling.
+ *
+ * The first three rules are not cosmetic — OBS composites this page over live
+ * video. A non-transparent background paints a black rectangle over the
+ * streamer, and a scrollbar renders on stream.
+ */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+#stage {
+  width: 100vw;
+  height: 100vh;
+}
+
+/*
+ * The canvas is authored at a fixed logical size (1920x1080) and scaled by CSS.
+ * OBS sets the browser source dimensions; fighting that with breakpoints only
+ * produces a layout that differs between preview and stream.
+ */
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Only present with ?debug=1. Never visible on a normal overlay. */
+.debug-hud {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  padding: 6px 10px;
+  font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #d8f2ff;
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 6px;
+  pointer-events: none;
+  white-space: nowrap;
+}

@@ -1,0 +1,92 @@
+/**
+ * Aquarium overlay — tunables.
+ *
+ * The numbers here encode the four design decisions this scene is built
+ * around. Change them knowingly:
+ *
+ *   representation  one fish per viewer, keyed on uniqueId
+ *   reward latency  a gift changes the pond immediately, never on a timer
+ *   entry threshold ANY event puts you in the pond — a comment is enough
+ *   persistence     tier is earned across sessions, not reset per stream
+ *
+ * @module games/aquarium/config
+ */
+
+export const CONFIG = {
+	/** Logical stage size. CSS scales it; OBS sets the source dimensions. */
+	stage: { width: 1920, height: 1080 },
+
+	/**
+	 * Swimmable area. Insets leave room for surface shimmer at the top and
+	 * plants/gravel at the bottom without fish clipping into them.
+	 */
+	water: { top: 120, bottom: 980, left: 60, right: 1860 },
+
+	/**
+	 * Hard cap on fish on screen. Measure before raising it:
+	 *   npm run dev:mock:stress
+	 * 150 is an estimate, not a measurement.
+	 */
+	maxFish: 150,
+
+	/**
+	 * How long a viewer keeps swimming after their last event.
+	 *
+	 * Deliberately long. A short TTL would contradict the whole point of the
+	 * scene — a viewer who lurks for twenty minutes should still see their own
+	 * fish. Leaving the pond does NOT erase the record: tier is restored on
+	 * their next event, this stream or next week.
+	 */
+	activeTTL: 20 * 60 * 1000,
+
+	/** How often the caller should ask the engine to sweep expired fish. */
+	sweepIntervalMs: 5_000,
+
+	/**
+	 * Lifetime coins → tier. Cumulative and persistent: this is the ladder a
+	 * regular viewer climbs across sessions, and the reason to come back.
+	 *
+	 * Ordered high to low; the first match wins.
+	 */
+	tiers: [
+		{ name: "dragon", minCoins: 1000, scale: 2.2, speed: 0.55, glow: true },
+		{ name: "koi", minCoins: 100, scale: 1.6, speed: 0.7 },
+		{ name: "gold", minCoins: 10, scale: 1.25, speed: 0.85 },
+		{ name: "fry", minCoins: 0, scale: 1.0, speed: 1.0 },
+	],
+
+	/**
+	 * Immediate feedback for a single gift, on top of any tier promotion.
+	 * Durations are short on purpose — see "reward latency" above.
+	 */
+	giftEffects: {
+		small: { type: "sparkle", duration: 1200 },
+		medium: { type: "ripple", duration: 2500 },
+		large: { type: "spotlight", duration: 6000 },
+	},
+
+	/** Chat bubble lifetime. Long enough to read, short enough not to clutter. */
+	bubbleMs: 4000,
+
+	/** Likes emit rising bubbles. Capped so a like-spammer cannot flood the pond. */
+	maxBubblesPerLike: 5,
+
+	/**
+	 * Ambient fish with no viewer behind them.
+	 *
+	 * A persistent pond is empty on a new streamer's first stream, which is
+	 * exactly when the scene most needs to look alive. These fill the gap and
+	 * are never counted against maxFish.
+	 */
+	ambientFish: 8,
+};
+
+/**
+ * Resolve a tier from lifetime coins.
+ * @param {number} coins
+ * @param {typeof CONFIG} [cfg]
+ * @returns {{name: string, minCoins: number, scale: number, speed: number, glow?: boolean}}
+ */
+export function tierForCoins(coins, cfg = CONFIG) {
+	return cfg.tiers.find((t) => coins >= t.minCoins) ?? cfg.tiers[cfg.tiers.length - 1];
+}

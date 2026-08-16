@@ -74,35 +74,35 @@
         <div class="form-group" id="games">
           <label class="form-label"> 🎯 Select Game for Stream </label>
           <div class="game-grid">
-            <!-- Horse Racing Game Card -->
+            <!-- Aquarium -->
             <div
               class="game-card selected"
-              data-game="horse-racing"
+              data-game="aquarium"
               data-entry="index.html"
               data-param="id"
             >
               <span class="game-card-badge">NEW</span>
+              <div class="game-card-icon">🐟</div>
+              <h3 class="game-card-title">Bể cá</h3>
+              <p class="game-card-desc">
+                Mỗi người xem là một con cá mang avatar của mình. Chỉ cần comment là có mặt —
+                tặng quà thì cá lớn lên, đổi màu, và thành cá rồng. Cá vẫn ở đó buổi live sau.
+              </p>
+            </div>
+
+            <!-- Inherited from the upstream project. Kept as a working
+                 reference until the aquarium replaces it. -->
+            <div
+              class="game-card"
+              data-game="horse-racing"
+              data-entry="index.html"
+              data-param="id"
+            >
               <div class="game-card-icon">🏇</div>
-              <h3 class="game-card-title">Horse Racing</h3>
+              <h3 class="game-card-title">Đua ngựa</h3>
               <p class="game-card-desc">
-                Viewers send gifts to move horses! Each gift powers a different lane. First horse to
-                the finish line wins!
+                Người xem tặng quà để đẩy ngựa của nước mình về đích. 5 làn, mỗi loại quà một làn.
               </p>
-            </div>
-
-            <!-- Future Expansion Placeholder -->
-            <div class="game-card" style="opacity: 0.5; cursor: not-allowed">
-              <div class="game-card-icon">🎰</div>
-              <h3 class="game-card-title">Wheel of Fortune</h3>
-              <p class="game-card-desc">
-                Coming Soon! Spin the wheel with gifts for prizes and surprises.
-              </p>
-            </div>
-
-            <div class="game-card" style="opacity: 0.5; cursor: not-allowed">
-              <div class="game-card-icon">🧩</div>
-              <h3 class="game-card-title">Quiz Battle</h3>
-              <p class="game-card-desc">Coming Soon! Chat-based trivia battles between viewers.</p>
             </div>
           </div>
         </div>

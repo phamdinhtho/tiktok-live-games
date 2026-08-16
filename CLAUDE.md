@@ -109,6 +109,11 @@ Rebuilding the overlay layer as a club scene.
 - [x] `MockSource` + event recorder for offline development
 - [x] Vietnamese comment filter — structural patterns live, wordlist empty
       pending real data
+- [x] Aquarium engine — identity, capacity, TTL, tier ladder, persistence seam
+- [ ] Aquarium renderer (Canvas 2D first; measure before reaching for PixiJS)
+- [ ] Decide persistence storage + retention for the fish registry
 - [ ] Record a live Vietnamese stream → populate `BLOCKLIST.exact`
 - [ ] Collapse gift streaks (contract gap 1)
-- [ ] Club scene overlay replacing `horse-racing`
+
+The scene target changed from a club to an aquarium — see @docs/adr/002-aquarium-scene.md
+for the four axes behind that call. `horse-racing` stays until the aquarium works.
