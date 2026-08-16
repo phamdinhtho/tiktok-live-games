@@ -96,6 +96,7 @@ export class MockSource extends EventEmitter {
 		stressRate = 50,
 		file = null,
 		spamRatio = 0.05,
+		pool = null,
 	} = {}) {
 		super();
 		this.username = username;
@@ -104,6 +105,16 @@ export class MockSource extends EventEmitter {
 		this.stressRate = stressRate;
 		this.file = file;
 		this.spamRatio = spamRatio;
+
+		/**
+		 * How many distinct viewers exist.
+		 *
+		 * Stress mode needs a pool far larger than any scene's entity cap, or
+		 * the cap and its eviction path never run — the test looks clean
+		 * because it never got hard enough. 60 distinct viewers cannot fill a
+		 * 150-fish pond however many events they send.
+		 */
+		this.pool = pool ?? (mode === "stress" ? 400 : 60);
 
 		this.timer = null;
 		this.pending = new Set(); // outstanding setTimeout ids, cleared on disconnect
@@ -188,7 +199,7 @@ export class MockSource extends EventEmitter {
 	 * `pool` bounds how many distinct viewers exist — a small pool exercises the
 	 * "same person keeps talking" path, a large one exercises spawn/evict churn.
 	 */
-	_user(pool = 60) {
+	_user(pool = this.pool) {
 		const n = randInt(pool);
 		const i = n % NAMES.length;
 		return {
@@ -345,6 +356,7 @@ export function mockConfigFromEnv() {
 		enabled: process.env.MOCK === "1",
 		mode: process.env.MOCK_MODE || "random",
 		rate: Number(process.env.MOCK_RATE || 5),
+		pool: process.env.MOCK_POOL ? Number(process.env.MOCK_POOL) : null,
 		stressRate: Number(process.env.MOCK_STRESS_RATE || 50),
 		file: process.env.MOCK_FILE || null,
 	};

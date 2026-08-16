@@ -58,7 +58,7 @@ fish comes back at the tier they earned.
 | Club scene first | Same engine, but no persistence hook and no obvious progression ladder. Better as scene #2 once the engine is proven |
 | Keep iterating on horse-racing | It fails three of the four axes structurally, not incidentally. No amount of polish adds per-viewer representation to five fixed lanes |
 | Gift-gated presence | Simpler to build and far more legible on screen, but it discards the audience that converts later. Presence free, prominence paid |
-| PixiJS from the start | Deferred. Measure Canvas 2D under `dev:mock:stress` first — the project's own rule is measure, then optimise. Also, no build step means Pixi has to be vendored into `public/`, which is a cost worth paying only once a measurement demands it |
+| PixiJS from the start | Deferred, then **ruled out by measurement** — see below. No build step means Pixi has to be vendored into `public/` by hand, a cost worth paying only once a number demands it |
 
 ## Consequences
 
@@ -85,10 +85,37 @@ for months is a personal data store. `toJSON`/`restore`/`forget` exist for that
 reason: `forget(id)` is the deletion path, and it must stay wired up to whatever
 storage is chosen.
 
+### Canvas 2D is enough — measured 2026-08-16
+
+Desktop Chrome, `npm run dev:mock:stress`: 50 events/sec against a 400-viewer
+pool, so the pond fills to its cap and *every* fish is active and labelled. This
+is the pathological case, not a typical one.
+
+| | FPS |
+| --- | --- |
+| First run, 150 fish | **18** |
+| After removing `shadowBlur` and per-frame `measureText` | **32** |
+| Realistic traffic, 57 fish at 5 events/sec | **60** |
+
+Two costs dominated, both classic Canvas 2D traps:
+
+- **`ctx.shadowBlur`** re-blurs on every draw. Ten glowing dragons were enough
+  to halve the frame rate. Replaced with a radial-gradient sprite rendered once
+  into an offscreen canvas and blitted with `drawImage`.
+- **`ctx.measureText` per fish per frame** is a layout call. Widths are now
+  cached on the sprite and recomputed only when the text changes.
+
+`maxFish` set to 120 rather than 150: 32 FPS meets the 30 FPS OBS target with no
+margin at all, and OBS's bundled CEF is older and slower than desktop Chrome.
+
+The stress mode itself had to be fixed first — its viewer pool was 60, so it
+could never fill a 150-fish pond and the cap and eviction path had never once
+run under load. A stress test that cannot reach the limit is not a stress test.
+
 **Revisit when**
 
-- A measurement under `dev:mock:stress` shows Canvas 2D cannot hold 150 fish at
-  30 FPS → move to PixiJS.
+- A scene needs materially more than 120 entities, or per-entity art gets more
+  expensive than a filled ellipse → re-measure, then consider PixiJS.
 - The registry passes a few thousand records → decide a retention window rather
   than growing forever.
 - A second scene is requested → the engine should move out of

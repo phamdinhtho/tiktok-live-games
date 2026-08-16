@@ -105,10 +105,22 @@ http://localhost:3000/games/aquarium/index.html?id=<username>
 | `?id=` | Room to join. Any string in mock mode. |
 | `&debug=1` | FPS, population, cap and per-tier counts in the corner |
 | `&safe=1` | Nicknames only — no comment bubbles |
+| `&bg=none` | **Default.** Fully transparent — fish over whatever OBS has underneath |
+| `&bg=water` | Translucent blue wash. Reads as water, video still visible through it |
+| `&bg=tank` | Opaque tank with gravel, plants and glass vignette. A full-screen scene |
 
-`&debug=1` is how you decide whether Canvas 2D is enough. Run
-`npm run dev:mock:stress`, watch the FPS with 150 fish on screen, and only then
-consider vendoring PixiJS into `public/`.
+**`bg=none` looks empty in a plain browser tab, and that is correct.** OBS
+composites this page over live video, so an opaque background would paint a
+rectangle over the streamer. Use `?bg=water` when you want to look at the scene
+on its own.
+
+`&debug=1` is how the entity cap gets set. Run `npm run dev:mock:stress` and
+watch the FPS at the cap — the numbers behind the current value of `maxFish` are
+in `docs/adr/002-aquarium-scene.md`.
+
+The overlay never plays audio, by design — see @docs/upstream.md § non-code
+assets. Any sound the scene appears to need belongs in OBS as its own source,
+where the streamer controls its level and its licence.
 
 Persisted tiers live in `data/<room>.json`. To start from an empty pond, delete
 the file. It contains real viewers' ids, names and avatar URLs, so it is

@@ -11,6 +11,10 @@
 
 import { CONFIG, tierForCoins } from "./config.js";
 
+/** Hoisted so the strings are identical every frame and never rebuilt. */
+const NAME_FONT = "600 15px system-ui, sans-serif";
+const BUBBLE_FONT = "16px system-ui, sans-serif";
+
 /** Body colour per tier. Dragon also gets a glow, handled separately. */
 const TIER_COLORS = {
 	fry: "#7fb2d9",
@@ -23,10 +27,12 @@ export class AquariumRenderer {
 	/**
 	 * @param {HTMLElement} mount
 	 * @param {typeof CONFIG} [config]
+	 * @param {{background?: "none"|"water"|"tank"}} [opts]
 	 */
-	constructor(mount, config = CONFIG) {
+	constructor(mount, config = CONFIG, opts = {}) {
 		this.cfg = config;
 		this.mount = mount;
+		this.background = opts.background ?? config.background ?? "none";
 
 		this.canvas = document.createElement("canvas");
 		this.canvas.width = config.stage.width;
@@ -49,6 +55,7 @@ export class AquariumRenderer {
 		this._raf = null;
 
 		this._seedAmbient();
+		this._buildGlowSprite();
 	}
 
 	// ==========================================
@@ -60,6 +67,12 @@ export class AquariumRenderer {
 	 */
 	run(cmds) {
 		for (const c of cmds) {
+			// Any command aimed at a fish counts as that viewer being active.
+			// Names fade when idle, so this is what keeps a talker's label
+			// legible in a crowd.
+			const target = this.fish.get(c.id ?? c.viewerId);
+			if (target) target.activeUntil = performance.now() + 8000;
+
 			switch (c.op) {
 				case "spawn":
 					this._spawn(c.fish);
@@ -96,6 +109,7 @@ export class AquariumRenderer {
 			wobble: data.phase ?? 0,
 			bubbleText: "",
 			bubbleUntil: 0,
+			activeUntil: performance.now() + 8000,
 			glowUntil: data.returning ? performance.now() + 2500 : 0,
 			image: this._avatar(data.avatar),
 		});
@@ -174,7 +188,11 @@ export class AquariumRenderer {
 		if (this.avatars.has(url)) return this.avatars.get(url);
 
 		const img = new Image();
-		img.crossOrigin = "anonymous";
+		// Deliberately NOT crossOrigin="anonymous". Avatar CDNs — TikTok's
+		// included — send no Access-Control-Allow-Origin header, so requesting
+		// CORS gets the image blocked outright rather than merely tainting the
+		// canvas. Tainting costs us nothing here because nothing ever reads
+		// pixels back; blocking costs us every avatar on screen.
 		img.referrerPolicy = "no-referrer";
 		// A TikTok CDN URL can expire mid-stream. Failure is normal, not an error.
 		img.onerror = () => this.avatars.set(url, null);
@@ -204,6 +222,28 @@ export class AquariumRenderer {
 	stop() {
 		if (this._raf) cancelAnimationFrame(this._raf);
 		this._raf = null;
+	}
+
+	/**
+	 * Pre-render the glow once into an offscreen canvas.
+	 *
+	 * `ctx.shadowBlur` is the single most expensive thing a Canvas 2D overlay
+	 * can do per frame — it re-blurs on every draw. With ten dragons on screen
+	 * it dominated the frame budget. A blurred sprite blitted with drawImage is
+	 * visually equivalent and effectively free.
+	 */
+	_buildGlowSprite() {
+		const size = 220;
+		const c = document.createElement("canvas");
+		c.width = c.height = size;
+		const g = c.getContext("2d");
+		const grad = g.createRadialGradient(size / 2, size / 2, 10, size / 2, size / 2, size / 2);
+		grad.addColorStop(0, "rgba(255,217,138,0.55)");
+		grad.addColorStop(0.5, "rgba(255,217,138,0.18)");
+		grad.addColorStop(1, "rgba(255,217,138,0)");
+		g.fillStyle = grad;
+		g.fillRect(0, 0, size, size);
+		this._glow = c;
 	}
 
 	_seedAmbient() {
@@ -251,7 +291,7 @@ export class AquariumRenderer {
 		const { ctx } = this;
 		ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
-		this._drawWater(t);
+		this._drawBackground(t);
 
 		for (const f of this.ambient) this._drawAmbient(f);
 
@@ -262,18 +302,113 @@ export class AquariumRenderer {
 		for (const e of this.fx) this._drawEffect(e, t);
 	}
 
-	_drawWater(t) {
-		const { ctx } = this;
-		const w = this.cfg.water;
+	/**
+	 * Draw the water, if any.
+	 *
+	 * `none` draws nothing at all. That is the default and it is correct: OBS
+	 * composites this page over live video, so an opaque background would paint
+	 * a rectangle over the streamer. It also means opening the page in a plain
+	 * browser tab shows fish on white — which looks broken but is not.
+	 *
+	 * @param {number} t
+	 */
+	_drawBackground(t) {
+		if (this.background === "none") return;
 
-		// Faint caustic bands. Cheap, and stops the water reading as flat.
-		ctx.save();
-		ctx.globalAlpha = 0.06;
-		ctx.fillStyle = "#bfe6ff";
-		for (let i = 0; i < 6; i++) {
-			const y = w.top + ((t / 60 + i * 140) % (w.bottom - w.top));
-			ctx.fillRect(w.left, y, w.right - w.left, 22);
+		const { ctx } = this;
+		const h = this.canvas.height;
+		const wd = this.canvas.width;
+		const opaque = this.background === "tank";
+
+		// Gradient is built once. Creating one per frame is a classic canvas
+		// cost that only shows up as a mystery FPS drop later.
+		if (!this._waterGradient) {
+			const g = ctx.createLinearGradient(0, 0, 0, h);
+			g.addColorStop(0, "#1d6b8f");
+			g.addColorStop(0.55, "#12455f");
+			g.addColorStop(1, "#08222f");
+			this._waterGradient = g;
 		}
+
+		ctx.save();
+		ctx.globalAlpha = opaque ? 1 : 0.4;
+		ctx.fillStyle = this._waterGradient;
+		ctx.fillRect(0, 0, wd, h);
+		ctx.restore();
+
+		this._drawCaustics(t);
+		if (opaque) this._drawTankFurniture();
+	}
+
+	/** Slow drifting light bands. Cheap, and stops the water reading as flat. */
+	_drawCaustics(t) {
+		const { ctx } = this;
+		const h = this.canvas.height;
+
+		ctx.save();
+		ctx.globalAlpha = 0.07;
+		ctx.fillStyle = "#bfe6ff";
+		for (let i = 0; i < 7; i++) {
+			const y = (t / 55 + i * 150) % (h + 200) - 100;
+			const skew = Math.sin(t / 900 + i) * 60;
+			ctx.beginPath();
+			ctx.moveTo(0, y);
+			ctx.lineTo(this.canvas.width, y + skew);
+			ctx.lineTo(this.canvas.width, y + skew + 26);
+			ctx.lineTo(0, y + 26);
+			ctx.closePath();
+			ctx.fill();
+		}
+
+		// Surface shimmer, so the top edge reads as a waterline.
+		ctx.globalAlpha = 0.13;
+		for (let i = 0; i < 3; i++) {
+			const y = 18 + i * 14 + Math.sin(t / 500 + i) * 4;
+			ctx.fillRect(0, y, this.canvas.width, 3);
+		}
+		ctx.restore();
+	}
+
+	/** Gravel and plant silhouettes. Only for the opaque `tank` background. */
+	_drawTankFurniture() {
+		const { ctx } = this;
+		const h = this.canvas.height;
+		const wd = this.canvas.width;
+
+		if (!this._furniture) {
+			// Fixed layout, generated once — plants that jitter every frame
+			// read as noise rather than scenery.
+			this._furniture = Array.from({ length: 26 }, (_, i) => ({
+				x: (i * 97 + 40) % wd,
+				height: 90 + ((i * 53) % 190),
+				width: 12 + ((i * 17) % 14),
+				lean: (((i * 31) % 20) - 10) / 10,
+			}));
+		}
+
+		ctx.save();
+
+		ctx.fillStyle = "#0a2b1f";
+		for (const p of this._furniture) {
+			ctx.beginPath();
+			ctx.moveTo(p.x, h - 60);
+			ctx.quadraticCurveTo(p.x + p.lean * 40, h - 60 - p.height / 2, p.x + p.lean * 70, h - 60 - p.height);
+			ctx.lineTo(p.x + p.lean * 70 + p.width, h - 60 - p.height);
+			ctx.quadraticCurveTo(p.x + p.lean * 40 + p.width, h - 60 - p.height / 2, p.x + p.width, h - 60);
+			ctx.closePath();
+			ctx.fill();
+		}
+
+		ctx.fillStyle = "#123243";
+		ctx.fillRect(0, h - 66, wd, 66);
+
+		// Glass vignette — darkens the edges so the tank has corners.
+		const v = ctx.createRadialGradient(wd / 2, h / 2, h * 0.35, wd / 2, h / 2, h * 0.95);
+		v.addColorStop(0, "rgba(0,0,0,0)");
+		v.addColorStop(1, "rgba(0,0,0,0.45)");
+		ctx.fillStyle = v;
+		ctx.fillRect(0, 0, wd, h);
+
 		ctx.restore();
 	}
 
@@ -297,8 +432,10 @@ export class AquariumRenderer {
 		ctx.translate(f.x, f.y);
 
 		if (tier.glow || f.glowUntil > t) {
-			ctx.shadowColor = tier.glow ? "#ffd98a" : "#8ce0ff";
-			ctx.shadowBlur = 28;
+			const s = 150 * scale;
+			ctx.globalAlpha = f.glowUntil > t ? 1 : 0.75;
+			ctx.drawImage(this._glow, -s / 2, -s / 2, s, s);
+			ctx.globalAlpha = 1;
 		}
 
 		ctx.save();
@@ -306,9 +443,8 @@ export class AquariumRenderer {
 		this._fishBody(ctx, TIER_COLORS[f.tier] ?? TIER_COLORS.fry, tail);
 		ctx.restore();
 
-		ctx.shadowBlur = 0;
 		this._drawAvatar(f, scale);
-		this._drawName(f, scale);
+		this._drawName(f, scale, t);
 		if (f.bubbleUntil > t) this._drawBubble(f, scale);
 
 		ctx.restore();
@@ -318,78 +454,139 @@ export class AquariumRenderer {
 	_fishBody(ctx, color, tail) {
 		ctx.fillStyle = color;
 		ctx.beginPath();
-		ctx.ellipse(0, 0, 26, 15, 0, 0, Math.PI * 2);
+		ctx.ellipse(0, 0, 34, 20, 0, 0, Math.PI * 2);
 		ctx.fill();
 
 		ctx.beginPath();
-		ctx.moveTo(-24, 0);
-		ctx.lineTo(-42, tail - 12);
-		ctx.lineTo(-42, tail + 12);
+		ctx.moveTo(-31, 0);
+		ctx.lineTo(-54, tail - 15);
+		ctx.lineTo(-54, tail + 15);
 		ctx.closePath();
 		ctx.fill();
 	}
 
 	_drawAvatar(f, scale) {
 		const { ctx } = this;
-		const r = 15 * scale;
+		const r = 19 * scale;
+		// Mirror with the body: the avatar belongs on the head, and the head
+		// swaps sides when the fish turns around.
+		const ax = 8 * scale * f.dir;
+		const ay = -2 * scale;
+
 		ctx.save();
 		ctx.beginPath();
-		ctx.arc(6 * scale, -2 * scale, r, 0, Math.PI * 2);
+		ctx.arc(ax, ay, r, 0, Math.PI * 2);
 		ctx.closePath();
 		ctx.clip();
 
 		const img = f.image;
 		if (img && img.complete && img.naturalWidth > 0) {
-			ctx.drawImage(img, 6 * scale - r, -2 * scale - r, r * 2, r * 2);
+			ctx.drawImage(img, ax - r, ay - r, r * 2, r * 2);
 		} else {
-			// Fallback: an initial. TikTok CDN URLs expire, so this is a normal
-			// state, not an error state.
+			// Fallback: an initial. TikTok CDN URLs expire mid-stream, so this
+			// is a normal state, not an error state.
 			ctx.fillStyle = "#20364a";
-			ctx.fillRect(6 * scale - r, -2 * scale - r, r * 2, r * 2);
+			ctx.fillRect(ax - r, ay - r, r * 2, r * 2);
 			ctx.fillStyle = "#cfe8ff";
-			ctx.font = `${Math.round(r)}px sans-serif`;
+			ctx.font = `${Math.round(r * 1.1)}px sans-serif`;
 			ctx.textAlign = "center";
 			ctx.textBaseline = "middle";
-			ctx.fillText((f.name || "?").slice(0, 1), 6 * scale, -2 * scale);
+			ctx.fillText((f.name || "?").slice(0, 1), ax, ay);
 		}
 		ctx.restore();
 
 		ctx.strokeStyle = "rgba(255,255,255,0.85)";
 		ctx.lineWidth = 2;
 		ctx.beginPath();
-		ctx.arc(6 * scale, -2 * scale, r, 0, Math.PI * 2);
+		ctx.arc(ax, ay, r, 0, Math.PI * 2);
 		ctx.stroke();
 	}
 
-	_drawName(f, scale) {
+	/**
+	 * Names are the scene's biggest legibility problem: 50 fish means 50
+	 * labels, and in a crowd they stack into noise.
+	 *
+	 * A solid plate behind the text keeps an overlap legible rather than two
+	 * fonts fighting. Beyond that the label follows the scene's own rule —
+	 * prominence is paid:
+	 *
+	 *   koi / dragon   always named
+	 *   gold           named, faded while idle
+	 *   fry, idle      no label at all
+	 *
+	 * Fry are the overwhelming majority, so dropping their idle labels is what
+	 * actually clears the water. They are not hidden — the moment they comment
+	 * their name comes back at full strength alongside the bubble, which is
+	 * exactly the "that one is me" moment worth protecting.
+	 *
+	 * @param {Object} f
+	 * @param {number} scale
+	 * @param {number} t
+	 */
+	_drawName(f, scale, t) {
 		const { ctx } = this;
-		ctx.font = "16px sans-serif";
+		const active = f.activeUntil > t;
+		const prominent = f.tier === "koi" || f.tier === "dragon";
+
+		if (!active && !prominent && f.tier === "fry") return;
+		const alpha = active || prominent ? 1 : 0.45;
+
+		ctx.save();
+		ctx.globalAlpha = alpha;
+		ctx.font = NAME_FONT;
 		ctx.textAlign = "center";
-		ctx.textBaseline = "alphabetic";
-		ctx.lineWidth = 4;
-		ctx.strokeStyle = "rgba(0,0,0,0.75)";
+		ctx.textBaseline = "middle";
+
+		const y = -34 * scale;
+		// measureText is a layout call. Doing it for 150 fish every frame was
+		// the second-largest cost in the frame after shadowBlur; the width only
+		// changes when the name does.
+		if (f.nameWidth === undefined || f.nameWidthFor !== f.name) {
+			f.nameWidth = Math.min(ctx.measureText(f.name).width, 190) + 14;
+			f.nameWidthFor = f.name;
+		}
+		const w = f.nameWidth;
+
+		ctx.fillStyle = "rgba(6,20,30,0.62)";
+		ctx.beginPath();
+		ctx.roundRect(-w / 2, y - 11, w, 22, 11);
+		ctx.fill();
+
 		ctx.fillStyle = "#ffffff";
-		const y = -26 * scale;
-		ctx.strokeText(f.name, 0, y);
-		ctx.fillText(f.name, 0, y);
+		ctx.fillText(f.name, 0, y + 1, 186);
+		ctx.restore();
 	}
 
 	_drawBubble(f, scale) {
 		const { ctx } = this;
-		ctx.font = "17px sans-serif";
+		ctx.save();
+		ctx.font = BUBBLE_FONT;
 		ctx.textAlign = "center";
-		const text = f.bubbleText;
-		const w = Math.min(ctx.measureText(text).width + 20, 420);
-		const y = -50 * scale;
+		ctx.textBaseline = "middle";
 
-		ctx.fillStyle = "rgba(255,255,255,0.92)";
+		const text = f.bubbleText;
+		if (f.bubbleWidthFor !== text) {
+			f.bubbleWidth = Math.min(ctx.measureText(text).width, 360) + 22;
+			f.bubbleWidthFor = text;
+		}
+		const w = f.bubbleWidth;
+		const y = -62 * scale;
+
+		ctx.fillStyle = "rgba(255,255,255,0.95)";
 		ctx.beginPath();
-		ctx.roundRect(-w / 2, y - 22, w, 30, 10);
+		ctx.roundRect(-w / 2, y - 15, w, 30, 12);
+		ctx.fill();
+		// Tail on the speech bubble, so it reads as speech rather than a badge.
+		ctx.beginPath();
+		ctx.moveTo(-6, y + 14);
+		ctx.lineTo(0, y + 23);
+		ctx.lineTo(6, y + 14);
+		ctx.closePath();
 		ctx.fill();
 
 		ctx.fillStyle = "#12212e";
-		ctx.textBaseline = "middle";
-		ctx.fillText(text, 0, y - 7, 400);
+		ctx.fillText(text, 0, y, 356);
+		ctx.restore();
 	}
 
 	_drawEffect(e, t) {

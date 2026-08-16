@@ -15,9 +15,17 @@ const params = new URLSearchParams(location.search);
 const safeMode = params.get("safe") === "1";
 /** ?debug=1 shows an FPS and population readout. */
 const debug = params.get("debug") === "1";
+/**
+ * ?bg=none|water|tank. Default `none` — OBS composites this over live video, so
+ * an opaque background would paint a rectangle over the streamer. In a plain
+ * browser tab that looks empty; use `?bg=water` to see the scene on its own.
+ */
+const background = params.get("bg") ?? CONFIG.background;
 
 const engine = new AquariumEngine(CONFIG);
-const renderer = new AquariumRenderer(document.getElementById("stage"), CONFIG);
+const renderer = new AquariumRenderer(document.getElementById("stage"), CONFIG, {
+	background,
+});
 renderer.start();
 
 /**

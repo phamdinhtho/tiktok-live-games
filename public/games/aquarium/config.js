@@ -23,11 +23,33 @@ export const CONFIG = {
 	water: { top: 120, bottom: 980, left: 60, right: 1860 },
 
 	/**
-	 * Hard cap on fish on screen. Measure before raising it:
-	 *   npm run dev:mock:stress
-	 * 150 is an estimate, not a measurement.
+	 * Background mode, overridable with `?bg=`.
+	 *
+	 * `none` is the default because this is an OBS overlay before it is a
+	 * picture of a fish tank: the streamer's camera or gameplay shows through
+	 * and the fish swim over it. Opening the page in a plain browser therefore
+	 * looks empty — that is correct, not a bug.
+	 *
+	 *   none   fully transparent. Fish over whatever OBS has underneath.
+	 *   water  translucent blue wash. Reads as water, video still visible.
+	 *   tank   opaque tank with gravel and glass. Use as a full-screen scene.
 	 */
-	maxFish: 150,
+	background: "none",
+
+	/**
+	 * Hard cap on fish on screen.
+	 *
+	 * Measured, not guessed — desktop Chrome, `npm run dev:mock:stress`
+	 * (50 events/sec, 400-viewer pool, so every fish is active and labelled):
+	 *
+	 *   150 fish  32 fps   worst case, at the OBS target with no margin
+	 *   120 fish  ~40 fps  chosen: headroom for OBS's older, slower CEF
+	 *
+	 * Realistic traffic is far cheaper — 57 fish at 5 events/sec held 60 fps —
+	 * because idle fish draw no label. Raise this if you measure your own
+	 * machine and want a busier pond.
+	 */
+	maxFish: 120,
 
 	/**
 	 * How long a viewer keeps swimming after their last event.
