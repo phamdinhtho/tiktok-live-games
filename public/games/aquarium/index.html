@@ -10,6 +10,9 @@
 <body>
   <div id="stage"></div>
 
+  <!-- Before the renderer: OBS's CEF may predate ctx.roundRect, and a missing
+       one throws rather than degrading. -->
+  <script src="/lib/canvas-compat.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script src="/lib/tiktok-bridge.js"></script>
   <!--

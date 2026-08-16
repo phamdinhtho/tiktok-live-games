@@ -79,6 +79,12 @@ Non-negotiable, and each one is a bug that only appears on stream:
 4. **No audio.** The overlay never plays sound — see `docs/upstream.md`.
 5. **Fixed logical size**, typically 1920×1080, scaled by CSS. OBS sets the
    browser source dimensions; do not fight it with responsive breakpoints.
+6. **Assume an old browser.** OBS embeds its own Chromium and lags desktop
+   Chrome by years. A missing Canvas or DOM method usually *throws*, which kills
+   the animation frame — the overlay goes blank rather than degrading, on the
+   streamer's machine, mid-broadcast, with no console anyone is reading. Load
+   `/lib/canvas-compat.js` before any renderer and add to it rather than
+   assuming a recent API is present.
 
 ## Rendering
 
