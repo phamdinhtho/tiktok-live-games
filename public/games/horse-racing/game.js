@@ -264,18 +264,19 @@
 		winnerName.textContent = winner.name + " WINS!";
 		winnerName.style.color = winner.color;
 
-		// Top 3 supporters
-		const supporters = Array.from(winner.supporters.values())
-			.sort((a, b) => b.totalContrib - a.totalContrib)
-			.slice(0, 3);
-
-		if (supporters.length > 0) {
-			winnerSupporters.textContent =
-				"Top supporters: " +
-				supporters.map((s) => `${s.nickname} (${s.totalContrib})`).join(", ");
-		} else {
-			winnerSupporters.textContent = "";
-		}
+		/*
+		 * This used to rank the top 3 supporters with their contribution
+		 * totals. That is a gift leaderboard on a public broadcast, and it is
+		 * the pattern flagged in docs/upstream.md § platform risk: naming who
+		 * gave is fine, ranking people by how much they spent is not.
+		 *
+		 * The names are still shown, unranked and without amounts — the thanks
+		 * without the scoreboard.
+		 */
+		const names = Array.from(winner.supporters.values()).map((s) => s.nickname);
+		winnerSupporters.textContent = names.length
+			? `Cảm ơn ${names.slice(0, 3).join(", ")}`
+			: "";
 	}
 
 	// ==========================================

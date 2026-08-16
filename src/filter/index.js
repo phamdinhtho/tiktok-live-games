@@ -24,6 +24,7 @@ import { normalize, stripInvisible } from "./vietnamese.js";
 
 /** Word lookups are O(1); the list is walked once per comment otherwise. */
 const exactSet = new Set(BLOCKLIST.exact);
+const diacriticSet = new Set(BLOCKLIST.exactDiacritic ?? []);
 
 /**
  * Counts by rejection reason, for tuning the blocklist.
@@ -62,11 +63,19 @@ export function checkText(raw) {
 		if (re.test(raw)) return reject(reason);
 	}
 
-	const { compact, spaced } = normalize(visible);
+	const { compact, spaced, spacedDia } = normalize(visible);
 
 	if (exactSet.size > 0) {
 		for (const word of spaced.split(" ")) {
 			if (exactSet.has(word)) return reject("exact");
+		}
+	}
+
+	// Matched with tone marks intact, so `lồn` is caught while `lon nước`
+	// is not. See the note in blocklist.js.
+	if (diacriticSet.size > 0) {
+		for (const word of spacedDia.split(" ")) {
+			if (diacriticSet.has(word)) return reject("profanity");
 		}
 	}
 

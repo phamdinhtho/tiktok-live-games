@@ -9,13 +9,12 @@
       content="Create game overlays for your TikTok Live. Increase viewer engagement with real-time mini-games."
     />
 
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fira+Code&display=swap"
-      rel="stylesheet"
-    />
+    <!--
+      No web fonts. Inter and Fira Code are freely licensed, so this was never
+      a rights problem — but it made the dashboard reach out to Google on every
+      load, which fails on a bad connection and hands the streamer's IP to a
+      third party for a typeface. The CSS falls back to the system stack.
+    -->
 
     <!-- Styles -->
     <link rel="stylesheet" href="/css/styles.css" />

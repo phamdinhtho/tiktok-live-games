@@ -96,6 +96,7 @@ Full env-var table and OBS debugging: @docs/local-dev.md
 - @docs/architecture.md — process lifecycle, connection lifecycle
 - @docs/upstream.md — what is inherited, what is ours, what must not be shipped
 - @docs/moderation.md — the content filter, and how to build its wordlist
+- @docs/platform-risk.md — what can get a streamer penalised, and the audit
 - @docs/state.md — every long-lived Map and how it is cleaned
 - @docs/conventions.backend.md · @docs/conventions.frontend.md
 - @docs/local-dev.md — env vars, mock modes, OBS remote debugging

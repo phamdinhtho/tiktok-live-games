@@ -57,9 +57,23 @@ describe("normalize", () => {
 		assert.equal(normalize("hay quá!!!").spaced, "hay qua");
 	});
 
+	it("joins padded single letters but leaves lone ones alone", () => {
+		// "d.m" is the standard way past a whole-word blocklist.
+		assert.equal(normalize("Đ.M").spaced, "dm");
+		assert.equal(normalize("d.m.m").spaced, "dmm");
+		// ...but Vietnamese has real one-letter words, and they must survive.
+		assert.equal(normalize("ai ở Hà Nội").spaced, "ai o ha noi");
+	});
+
+	it("keeps a diacritic-preserving form alongside the stripped one", () => {
+		const r = normalize("cái lồn");
+		assert.equal(r.spaced, "cai lon"); // indistinguishable from "cái lon"
+		assert.equal(r.spacedDia, "cái lồn"); // still tellable apart here
+	});
+
 	it("survives non-string input", () => {
-		assert.deepEqual(normalize(null), { compact: "", spaced: "" });
-		assert.deepEqual(normalize(undefined), { compact: "", spaced: "" });
+		assert.deepEqual(normalize(null), { compact: "", spaced: "", spacedDia: "" });
+		assert.deepEqual(normalize(undefined), { compact: "", spaced: "", spacedDia: "" });
 		// Every leetspeak digit is folded: 1→i, 3→e, 4→a, 5→s. 2 has no letter
 		// it resembles closely enough to be worth mapping, so it stays.
 		assert.equal(normalize(12345).compact, "i2eas");
@@ -122,6 +136,59 @@ describe("checkText — structural spam must be blocked", () => {
 			assert.equal(r.reason, reason);
 		});
 	}
+});
+
+describe("the collision words must stay unblocked", () => {
+	// Stripping diacritics makes the crudest Vietnamese words identical to
+	// everyday ones. These are the sentences that prove the blocklist did not
+	// take the lazy route — every one of them normalizes onto a profanity.
+	const mustPass = [
+		"cho mình xin lon nước",     // lon  ←→ lồn
+		"buổi sáng vui vẻ",           // buổi ←→ buồi
+		"chào các bạn",               // các  ←→ cặc
+		"các anh chị em ơi",
+		"cụ thể là gì ad",            // cụ   ←→ (crude)
+		"mua bưởi Diễn không",        // bưởi ←→ buồi
+		"cắt tóc ở đâu đẹp",
+		"đi cù lao chơi",
+		"cái ca này đẹp",
+		"đầm sen đang nở",
+		"admin ơi cho hỏi",           // contains "dm"
+		"nhà em ở Cần Thơ",
+	];
+
+	for (const text of mustPass) {
+		it(`allows ${JSON.stringify(text)}`, () => {
+			const r = checkText(text);
+			assert.equal(r.ok, true, `blocked as "${r.reason}"`);
+		});
+	}
+});
+
+describe("profanity is blocked", () => {
+	it("catches abbreviations however they are padded or stretched", () => {
+		for (const text of ["đm", "Đ.M", "đmmmm", "d m", "dkm nhé", "vcl"]) {
+			assert.equal(checkText(text).ok, false, `let through: ${text}`);
+		}
+	});
+
+	it("catches the spelled-out forms", () => {
+		for (const text of ["địt mẹ", "đụ má", "đéo biết"]) {
+			assert.equal(checkText(text).ok, false, `let through: ${text}`);
+		}
+	});
+
+	it("catches diacritic-only words that the stripped form cannot hold", () => {
+		assert.equal(checkText("cái lồn").reason, "profanity");
+		assert.equal(checkText("đồ cặc").reason, "profanity");
+		// ...while the innocent twin passes.
+		assert.equal(checkText("cái lon").ok, true);
+		assert.equal(checkText("các bạn").ok, true);
+	});
+
+	it("still catches profanity buried in a normal sentence", () => {
+		assert.equal(checkText("stream hay dm ad ơi").ok, false);
+	});
 });
 
 describe("checkText — edge cases", () => {

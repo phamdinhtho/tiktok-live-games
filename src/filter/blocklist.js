@@ -21,31 +21,95 @@
 
 export const BLOCKLIST = {
 	/**
-	 * Whole-word blocks.
+	 * Whole-word blocks against the NORMALIZED form — no diacritics, leetspeak
+	 * folded, repeats collapsed. So an entry is `"dm"`, and it catches "đm",
+	 * "Đ.M", "đmmm" and "d.m." alike.
 	 *
-	 * INTENTIONALLY EMPTY. A wordlist invented at a desk blocks words nobody
-	 * types and misses the ones everybody does. Build this from a real
-	 * recording instead:
+	 * Only terms whose stripped form does not collide with ordinary Vietnamese
+	 * belong here. See EXCLUDED below for the ones that do.
+	 *
+	 * This is a starter list, not a finished one. Replace it with terms taken
+	 * from a real recording:
 	 *
 	 *   1. $env:DUMP_EVENTS=1; npm start   — against a busy Vietnamese stream
-	 *   2. node scripts/extract-comments.mjs fixtures/<room>.jsonl
-	 *   3. read the frequency-sorted output and pick the terms that matter
-	 *
-	 * Add the *normalized* form: lowercase, no diacritics, no leetspeak.
-	 * `normalize("Đụ")` → `"du"`, so the entry is `"du"`, not `"Đụ"`.
+	 *   2. node scripts/extract-comments.mjs fixtures/<room>.jsonl --words
+	 *   3. read the frequency-sorted output and pick what actually shows up
 	 *
 	 * @type {string[]}
 	 */
-	exact: [],
+	exact: [
+		// Profanity abbreviations. None of these are words in their own right.
+		"dm",
+		"dmm",
+		"dkm",
+		"dcm",
+		"dcmm",
+		"vcl",
+		"vkl",
+		"vloz",
+		"clgt",
+		"cmm",
+		"cmnl",
+		"dmml",
+		// Spelled out.
+		"ditme",
+		"ditmemay",
+		"dume",
+		"duma",
+		"dumemay",
+		"dit",
+		"deo",
+		"cutt",
+		"condi",
+		"conme",
+		// Slurs and insults with no innocent reading.
+		"suctvat",
+		"docho",
+		"thangcho",
+		"conditme",
+	],
+
+	/**
+	 * Whole-word blocks against the DIACRITIC-PRESERVING form.
+	 *
+	 * The crudest Vietnamese words lose their identity when tone marks are
+	 * stripped — `lồn` and `lon` (a tin) become the same string, as do `cặc`
+	 * and `các`. Matching them here keeps them blockable without eating
+	 * "lon nước" or "các bạn".
+	 *
+	 * The trade is explicit: someone who writes them without diacritics gets
+	 * past. That is the correct side to err on — a missed profanity is a bad
+	 * moment, while blocking "các bạn" silently eats a third of the chat and
+	 * nobody reports it.
+	 *
+	 * @type {string[]}
+	 */
+	exactDiacritic: ["lồn", "cặc", "buồi", "đụ", "đéo", "đĩ", "địt", "đụt", "cứt", "đít"],
+
+	/**
+	 * ⛔ DELIBERATELY NOT BLOCKED, and why. Do not "fix" these.
+	 *
+	 *   lon    "lon nước" — a tin. Same stripped form as the profanity.
+	 *   buoi   "buổi sáng" — a session. Same stripped form.
+	 *   cac    "các bạn" — the plural marker, in a third of all comments.
+	 *   cu     "cụ", "củ", "cũ" — grandfather, root, old.
+	 *   vl     mild filler in ordinary Vietnamese chat; blocking it would eat
+	 *          a large share of normal messages for very little gain.
+	 *   cc     collides with too much, including ordinary abbreviations.
+	 *
+	 * The rule: if you cannot say confidently that no ordinary sentence
+	 * contains it, it does not go in `exact` — put it in `exactDiacritic`, or
+	 * leave it out.
+	 */
 
 	/**
 	 * Substring blocks against the compact form.
 	 *
-	 * Also empty by default. Before adding a term, ask: does any ordinary
-	 * Vietnamese or English word contain this sequence? If you cannot answer
-	 * confidently, put it in `exact` instead.
+	 * Empty on purpose, and the bar for adding is high: this matches across
+	 * word boundaries and inside longer words. A two-letter term here is how
+	 * "admin" gets banned for containing "dm".
 	 *
-	 * Reasonable candidates are long and unambiguous, e.g. an account-selling
+	 * Reasonable candidates are long and unambiguous — an account-selling
 	 * phrase that only ever appears in spam.
 	 *
 	 * @type {string[]}

@@ -48,6 +48,13 @@ const INVISIBLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 const COMBINING = /\p{Mn}/gu;
 
 /**
+ * Separators for the diacritic-preserving form. Must be Unicode-aware: an
+ * ASCII `[^a-z0-9]` would treat every accented Vietnamese letter as a
+ * separator and shred the word it was meant to keep.
+ */
+const NON_WORD_UNICODE = /[^\p{L}\p{N}]+/gu;
+
+/**
  * Reduce text to two matchable forms.
  *
  * - `spaced`  — words separated by single spaces. Match whole words against
@@ -57,8 +64,22 @@ const COMBINING = /\p{Mn}/gu;
  *               match across word boundaries. Searching `compact` for a
  *               two-letter term is how "admin" gets banned for containing "dm".
  *
+ * A third form, `spacedDia`, keeps the diacritics.
+ *
+ * Stripping tone marks is what defeats evasion, but in Vietnamese it also
+ * destroys the only thing separating the crudest words from everyday ones:
+ *
+ *   lồn → "lon"   and so does   lon (a tin)
+ *   buồi → "buoi" and so does   buổi (a session, as in "buổi sáng")
+ *   cặc → "cac"   and so does   các (the plural marker, in every third comment)
+ *
+ * A blocklist working on the stripped form cannot contain those words without
+ * eating ordinary chat. `spacedDia` gives the filter somewhere to match them
+ * spelled properly. Someone who drops the diacritics gets past — that is the
+ * accepted trade, and it is far better than blocking "các bạn".
+ *
  * @param {unknown} input
- * @returns {{ compact: string, spaced: string }}
+ * @returns {{ compact: string, spaced: string, spacedDia: string }}
  *
  * @example
  * normalize("Đ.M.M.M!!!")        // → { compact: "dmm",        spaced: "d m m m" }
@@ -70,15 +91,54 @@ export function normalize(input) {
 	s = s.replace(INVISIBLE, "");
 	s = s.replace(LEET_CHARS, (c) => LEET[c] ?? c);
 
+	// Everything above applies to both forms; the split is only about marks.
+	const spacedDia = collapseRuns(joinLetterRuns(s.replace(NON_WORD_UNICODE, " ").trim()));
+
 	// Strip Vietnamese tone and vowel marks. "ế" → "e", "ạ" → "a".
 	s = s.normalize("NFD").replace(COMBINING, "");
 	// đ / Đ do not decompose — they are their own code points.
 	s = s.replace(/đ/g, "d");
 
-	const spaced = collapseRuns(s.replace(/[^a-z0-9]+/g, " ").trim());
+	const spaced = collapseRuns(joinLetterRuns(s.replace(/[^a-z0-9]+/g, " ").trim()));
 	const compact = collapseRuns(s.replace(/[^a-z0-9]+/g, ""));
 
-	return { compact, spaced };
+	return { compact, spaced, spacedDia };
+}
+
+/**
+ * Rejoin runs of two or more single-character tokens: "d m" → "dm".
+ *
+ * Padding a short word out with dots or spaces is the standard way past a
+ * whole-word blocklist, and short profanity abbreviations are exactly what
+ * gets padded. Matching the compact form instead would catch it, but compact
+ * matching also fires inside unrelated words — "admin" contains "dm".
+ *
+ * A run of ONE single-letter token is left alone, because Vietnamese has
+ * genuine one-letter words: "ai ở Hà Nội" must not become "ai ohanoi".
+ *
+ * @param {string} s - space-separated tokens
+ * @returns {string}
+ */
+function joinLetterRuns(s) {
+	if (!s) return s;
+	const out = [];
+	let run = [];
+
+	const flush = () => {
+		if (run.length > 1) out.push(run.join(""));
+		else if (run.length === 1) out.push(run[0]);
+		run = [];
+	};
+
+	for (const token of s.split(" ")) {
+		if ([...token].length === 1) run.push(token);
+		else {
+			flush();
+			out.push(token);
+		}
+	}
+	flush();
+	return out.join(" ");
 }
 
 /**

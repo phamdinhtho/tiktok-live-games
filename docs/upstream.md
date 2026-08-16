@@ -107,7 +107,7 @@ upstream merge is manual, and this table is the merge checklist.
 
 | Path | Why |
 | --- | --- |
-| `preview.png` (3.5 MB) | Upstream's marketing screenshot, shows their branding. Delete when the README is rewritten. |
+| ~~`preview.png`~~ | Upstream's marketing screenshot. **Deleted** — 3.5 MB of someone else's branding. |
 | `.ignore` | Two lines for tooling we don't use (`.opencode`, `.beads`). Harmless; delete when convenient. |
 
 ---
