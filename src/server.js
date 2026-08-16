@@ -17,6 +17,7 @@ import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 import tiktokService from "./services/TikTokService.js";
 import { closeAllDumps } from "./lib/eventDump.js";
+import * as registryStore from "./storage/registryStore.js";
 
 // ES Module equivalent of __dirname
 const __filename = fileURLToPath(import.meta.url);
@@ -142,6 +143,9 @@ io.on("connection", (socket) => {
           room: normalizedUsername,
           message: `Joined room: ${normalizedUsername}`,
         });
+        // Send earned history before any live event, so a scene can restore
+        // standing before the first viewer of this session shows up.
+        socket.emit("overlay_registry", registryStore.snapshot(normalizedUsername));
       } else {
         socket.emit("connection-error", {
           message: `Cannot connect to ${normalizedUsername}'s live. Make sure they are currently streaming!`,
@@ -210,6 +214,7 @@ process.on("SIGINT", () => {
     tiktokService.disconnect(username);
   });
   closeAllDumps();
+  registryStore.close();
 
   server.close(() => {
     console.log("[Server] Goodbye!");

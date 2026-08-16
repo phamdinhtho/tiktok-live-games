@@ -19,6 +19,7 @@
 				gift: [],
 				like: [],
 				share: [],
+				registry: [],
 				connected: [],
 				disconnected: [],
 				reconnecting: [],
@@ -63,6 +64,11 @@
 			this.socket.on("tiktok_gift", (data) => this._dispatch("gift", data));
 			this.socket.on("tiktok_like", (data) => this._dispatch("like", data));
 			this.socket.on("tiktok_share", (data) => this._dispatch("share", data));
+
+			// Earned history, sent once on join before any live event.
+			this.socket.on("overlay_registry", (data) =>
+				this._dispatch("registry", data),
+			);
 
 			this.socket.on("tiktok_disconnected", () => {
 				console.log("[TikTokBridge] TikTok disconnected");

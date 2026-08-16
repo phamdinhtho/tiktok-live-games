@@ -24,6 +24,7 @@ import {
 import { getDelay, shouldRetry, sleep } from "../lib/tiktokReconnectPolicy.js";
 import { closeDump, recordEvent } from "../lib/eventDump.js";
 import { getFilterStats } from "../filter/index.js";
+import * as registryStore from "../storage/registryStore.js";
 import { MockSource, mockConfigFromEnv } from "../sources/MockSource.js";
 
 /**
@@ -189,6 +190,20 @@ class TikTokService {
 			connection.on(WebcastEvent.GIFT, (data) => {
 				this.updateActivity(username);
 				const payload = normalizeGift(data);
+
+				// Accumulate earned coins server-side: the browser source is
+				// torn down on every OBS scene switch, so it cannot be the
+				// thing that remembers. A streak still in progress is one tick
+				// of a held button, not a completed gift — counting it would
+				// bank the same gift a dozen times over.
+				if (!(payload.giftKind === 1 && !payload.repeatEnd)) {
+					registryStore.touch(
+						username,
+						payload.user,
+						payload.giftValue * payload.repeatCount,
+					);
+				}
+
 				io.to(username).emit("tiktok_gift", payload);
 				console.log(
 					`[${username}] Gift: ${payload.giftName} x${payload.repeatCount} (${payload.giftType}, ${payload.giftValue}💎)`,

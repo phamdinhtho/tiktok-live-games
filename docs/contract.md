@@ -140,6 +140,42 @@ one `coins` field holding the total, tiered on that total.
 
 ⚠️ Upstream error text is passed through. Audit before exposing it in UI.
 
+### `overlay_registry`
+
+Sent once, immediately after `room-joined`, before any live event.
+
+```js
+{
+  version: 1,
+  fish: [
+    { id: string, name: string, avatar: string,
+      coins: number, visits: number, lastSeen: number }
+  ]
+}
+```
+
+What viewers of this room have earned across previous streams. A scene restores
+from it so a returning viewer keeps the standing they built up.
+
+- `coins` is **cumulative lifetime total** for this room — not a single gift, and
+  not reset per stream.
+- The server accumulates `coins` because it survives an OBS refresh. It does not
+  interpret them: what a total is *worth* is the scene's business, and different
+  scenes may draw the line in different places.
+- `fish` is named for the first scene that used it. It is a per-viewer totals
+  list, nothing aquarium-specific.
+- Retention is 90 days since `lastSeen`, capped at 5000 records per room. A
+  scene must therefore treat an absent record as "new viewer", never as an error.
+
+**Only viewers who have sent a gift appear here.** Someone who has only commented
+has nothing to restore — their tier is the default either way — so storing them
+would be personal data kept for no product benefit. The scene still tracks every
+viewer in memory for the session; that is a different thing from writing them to
+disk for three months.
+
+Empty on a room with no history — which is the normal case for a new streamer,
+not a failure.
+
 ### `room-joined` / `connection-error`
 
 ```js

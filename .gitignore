@@ -16,6 +16,10 @@ npm-debug.log*
 # but not ours to redistribute — keep them local.
 fixtures/*.jsonl
 
+# Persisted viewer registries — ids, display names, avatar URLs and lifetime
+# gift totals, kept for 90 days. A personal data store, not a cache.
+data/
+
 # OS files
 .DS_Store
 Thumbs.db

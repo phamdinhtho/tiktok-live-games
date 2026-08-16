@@ -13,7 +13,7 @@ for an entire stream — so the frontend has the same obligation.
 | Upstream connections | backend | One per streamer, shared by all their viewers. Cannot live in a browser. |
 | Viewer/room bookkeeping | backend | Decides when to open and close upstream connections. |
 | Scene state (who is on screen, where) | frontend | Per-overlay and presentational. Two overlays on the same room may legitimately differ. |
-| Nothing | persisted | The process holds no database. A restart drops all state, and that is fine — everything rebuilds from the live feed. |
+| Earned viewer totals | backend, **on disk** | Must survive an OBS refresh and the gap between streams — the browser source is torn down every time the streamer switches scenes, so it cannot be the thing that remembers. |
 
 ## Backend collections
 
@@ -27,6 +27,34 @@ All in `src/services/TikTokService.js` unless noted.
 | `intentionalDisconnects` | `Set<username>` | consumed by the `DISCONNECTED` handler; cleared on fresh connect | ✅ |
 | `streams` (`src/lib/eventDump.js`) | `username → WriteStream` | `closeDump()` on disconnect, `closeAllDumps()` on SIGINT | ✅ (only when `DUMP_EVENTS=1`) |
 | `pending` (`src/sources/MockSource.js`) | outstanding streak timers | every id cleared in `disconnect()` | ✅ |
+| `rooms` (`src/storage/registryStore.js`) | `room → (uniqueId → earned record)` | pruned on load and before every write: 90 days since `lastSeen`, max 5000 per room | ✅ bounded in RAM **and** on disk |
+
+### The persisted registry
+
+`src/storage/registryStore.js` is the only thing in this project that writes
+state to disk, so it is the only collection whose eviction policy has to hold
+across restarts rather than just across a process lifetime.
+
+**Retention: 90 days since `lastSeen`, capped at 5000 records per room.**
+
+The reasoning is the product's, not the database's: the value of a record is
+"that viewer will recognise their fish". After three months away, nobody
+recognises anything — the data has no remaining value, and data with no value is
+pure liability. The count cap is a separate guard on file size and load time,
+the way `maxFish` bounds the pond independently of the TTL.
+
+Two more decisions that limit what is stored at all:
+
+- **Only viewers who have sent a gift get a record.** Someone who has only
+  commented has nothing to restore, so writing them down buys nothing.
+- **`forget(room, id)` erases a viewer immediately** and flushes to disk in the
+  same call. A store holding personal data owes a deletion path, and one that
+  only takes effect on the next scheduled flush is not one.
+
+Writes go to a temp file and are renamed into place, so a crash mid-write cannot
+leave a half-written file where the real one was. A corrupt or future-version
+file loads as an empty room rather than throwing — losing history is better than
+refusing to start.
 
 ### `roomClients` — fixed 2026-08-16
 
