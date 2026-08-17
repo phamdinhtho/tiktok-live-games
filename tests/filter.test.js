@@ -210,6 +210,42 @@ describe("the harassment campaign from a real stream", () => {
 	});
 });
 
+describe("the excluded stems, checked against real sentences", () => {
+	// Every one of these is a real comment from a recorded stream, containing a
+	// stem that looks blockable and is not. They are why blocklist.js has an
+	// EXCLUDED section — this suite is what stops someone "fixing" it.
+	const realComments = [
+		// di ← đi (go). "Di truyền" is genetics.
+		"quay về chủ đề 9 là xem giải đi ae oi",
+		"Di truyền",
+		"mang thông tin di truyền :))",
+		"mấy tk commt vớ vẩn ban luôn đi sếp",
+		// lon ← lon (a tin), lớn (big)
+		"lon nào zay??",
+		"a lớn , a nhỏ:))))",
+		// cu ← củ (a unit of money), cứ, cũ
+		"20 củ",
+		"cứ thế thôi",
+		"chg trình cũ 10 ms 9",
+		// cac ← các (the plural marker)
+		"Miền nam oc quá các em",
+		"về wag đi fame to lắm các em",
+		// vl — mild filler, far too common to block
+		"spam nhiều vl",
+		"trẩu vl",
+		"vl thiên tài",
+		// cut ← cụt (stumped), not cứt
+		"@ drm anh dark cụt",
+	];
+
+	for (const text of realComments) {
+		it(`allows ${JSON.stringify(text.slice(0, 38))}`, () => {
+			const r = checkText(text);
+			assert.equal(r.ok, true, `blocked as "${r.reason}"`);
+		});
+	}
+});
+
 describe("profanity is blocked", () => {
 	it("catches abbreviations however they are padded or stretched", () => {
 		for (const text of ["đm", "Đ.M", "đmmmm", "d m", "dkm nhé", "vcl"]) {

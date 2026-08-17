@@ -189,7 +189,40 @@ Blocking any single component would have eaten ordinary chat. So `phrases`
 matches whole token sequences with tone marks intact — `đầu cu` fires, and
 `đầu cung cấp` does not.
 
-### Result on that corpus
+### Validated across five rooms
+
+A wordlist built from one room is a hypothesis. Running it over rooms it was
+**not** built from is the test.
+
+| Room | Comments | Distinct | Blocked | Viewers | Names hidden |
+| --- | --- | --- | --- | --- | --- |
+| 5677hn.madx | 16 | 16 | 0 | 66 | 0 |
+| ngoaixitinlamphong68 | 38 | 34 | 0 | 548 | 0 |
+| tel.academy | 40 | 34 | 0 | 118 | 0 |
+| teomamne | 1,306 | 346 | 485 | 2,116 | 5 |
+| theghost.wag | 1,997 | 931 | 5 | 2,951 | 3 |
+| **Total** | **3,397** | | **490** | **5,799** | **8** |
+
+**20 distinct comments blocked in total, every one of them correct. Zero false
+positives.** Nicknames: 8 of 5,799 replaced, 0.14%, all correct.
+
+`theghost.wag` needed no new terms — its profanity is casual (`đéo`, `vkl`,
+`vcl`, `dcm`) and already covered. What it did do is confirm the exclusions
+against real sentences, which one room alone could never have:
+
+| Stem, deliberately unblocked | Real comments containing it |
+| --- | --- |
+| `di` ← đi (go) | *"xem giải đi ae oi"* · *"Di truyền"* (genetics) |
+| `lon` ← lon (a tin), lớn (big) | *"lon nào zay??"* · *"a lớn, a nhỏ"* |
+| `cu` ← củ (money), cứ, cũ | *"20 củ"* · *"cứ thế thôi"* · *"chg trình cũ"* |
+| `cac` ← các (plural marker) | *"Miền nam oc quá các em"* |
+| `vl` — mild filler | *"spam nhiều vl"* · *"trẩu vl"* · *"vl thiên tài"* |
+| `cut` ← cụt (stumped), not cứt | *"anh dark cụt"* |
+
+Those sentences are now the regression suite. Blocking any of those stems would
+have eaten ordinary chat in a room the list was never tuned on.
+
+### Result on the teomamne corpus
 
 | | |
 | --- | --- |
