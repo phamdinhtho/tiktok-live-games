@@ -236,6 +236,23 @@ describe("the excluded stems, checked against real sentences", () => {
 		"vl thiên tài",
 		// cut ← cụt (stumped), not cứt
 		"@ drm anh dark cụt",
+		/*
+		 * deo ← đéo, but a wig-selling stream is nothing but đeo (to wear).
+		 * `"deo"` sat in `exact` and silently ate 8 of the 9 comments it
+		 * blocked in that room — the profanity was already covered by
+		 * `exactDiacritic`, so the entry bought nothing and cost everything.
+		 */
+		"Cách đeo tóc có khó không",
+		"em chưa đeo tóc giả bao giờ mua bên mình có hướng dẫn kh ạ",
+		"Tóc thật cua chị dài k ạ em đeo toàn bị phồng lắm",
+		"mặt chị tươi thế đeo bộ tóc nào cx xinh",
+		"Mã bà đang tỉa đeo hằng ngày đc ko bác",
+		"lưới bộ trước đeo dão hết rồi",
+		// dẻo (supple) strips to the same "deo"
+		"@Nguyễn Tính dạ k ạ.mềm và dẻo ạ",
+		// đèo — to carry someone on a bike, and a mountain pass
+		"anh đèo em đi với",
+		"đèo Hải Vân đẹp lắm",
 	];
 
 	for (const text of realComments) {
@@ -269,6 +286,19 @@ describe("profanity is blocked", () => {
 
 	it("still catches profanity buried in a normal sentence", () => {
 		assert.equal(checkText("stream hay dm ad ơi").ok, false);
+	});
+
+	/*
+	 * `"deo"` and `"dit"` were dropped from `exact` because their stripped
+	 * forms are ordinary words. This asserts what that removal was allowed to
+	 * rest on: the tone-marked originals are still caught. If someone ever
+	 * empties `exactDiacritic`, these fail rather than the coverage vanishing
+	 * quietly.
+	 */
+	it("keeps the tone-marked originals blocked without the stripped entries", () => {
+		for (const text of ["địt mẹ mày", "đéo hiểu gì", "đéo", "địt"]) {
+			assert.equal(checkText(text).reason, "profanity", `let through: ${text}`);
+		}
 	});
 });
 

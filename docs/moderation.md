@@ -32,12 +32,26 @@ behaviour the only behaviour.
 A nickname is on screen for as long as the viewer is present, so it is checked
 even though a comment is the more obvious surface.
 
-## The three matching modes
+## The matching modes
 
 Read `src/filter/blocklist.js` before adding anything.
 
-**`exact`** — whole words against the normalized `spaced` form. Safest: cannot
-match inside an unrelated word. Default choice.
+**`exact`** — whole words against the normalized `spaced` form, tone marks
+stripped. Cannot match inside an unrelated word, but it *does* match every
+Vietnamese word that shares its stripped spelling. Only for strings that are not
+words at all — `dmm`, `clgt`, `vkl`.
+
+**`exactDiacritic`** — whole words with tone marks intact. **This is the right
+home for any real word**, because Vietnamese tone marks carry meaning and
+stripping them merges the profanity with its innocent twins.
+
+> **A term must never be in both.** The stripped form is strictly broader, so
+> the `exact` copy adds no coverage and only false positives. `"deo"` sat
+> alongside `đéo` for exactly this reason and ate eight ordinary comments in one
+> stream — see the 2026-08-17 entry below.
+
+**`phrases`** — token sequences with tone marks, for harassment whose individual
+words are all innocent.
 
 **`substring`** — anywhere in the `compact` form. Catches padding evasion
 (`d.m.m`) but matches across word boundaries. A two-letter term here bans
@@ -221,6 +235,47 @@ against real sentences, which one room alone could never have:
 
 Those sentences are now the regression suite. Blocking any of those stems would
 have eaten ordinary chat in a room the list was never tuned on.
+
+### The false positive that only a thirteenth room could find — 2026-08-17
+
+Eight more rooms, forty minutes, **2,090 comments and 12,207 viewers**. The list
+blocked 18 comments. **Eight of them were a woman asking how to put on a wig.**
+
+```
+"Cách đeo tóc có khó không"
+"em chưa đeo tóc giả bao giờ mua bên mình có hướng dẫn kh ạ"
+"Tóc thật cua chị dài k ạ em đeo toàn bị phồng lắm"
+```
+
+`exact` held `"deo"`, for `đéo`. Stripped of tone marks it is also **`đeo`** (to
+wear), **`dẻo`** (supple) and **`đèo`** (to carry someone on a bike; a mountain
+pass). The same entry held `"dit"` for `địt`, which is equally **`đít`**.
+
+The entries bought nothing. `đéo` and `địt` were **already** in
+`exactDiacritic`, so deleting both from `exact` dropped the blocked count from
+18 to 8 and did not let a single profanity through — `"địt mẹ mày"` is still
+blocked, now by the tone-preserving rule that was always the right home for it.
+
+Three things are worth taking from this:
+
+- **A term in both lists is a bug, not redundancy.** The stripped form can only
+  ever be *broader* than the diacritic form, so it contributes nothing but false
+  positives. If a word is in `exactDiacritic`, it must not be in `exact`.
+- **Twelve rooms of validation missed it**, because no earlier room sold
+  anything you wear. A stripped-form collision is invisible until a stream comes
+  along whose entire vocabulary sits on top of it — which is the argument for
+  `exactDiacritic` being the default home for any real word, rather than a place
+  to put the leftovers.
+- **Nobody would have reported it.** The seller would have concluded the overlay
+  was broken, or worse, that her customers had stopped asking questions.
+
+Two blocks in the surviving eight are judgement calls rather than clear wins:
+`vcl` twice, both as ordinary filler (*"vcl ko win kịp"*), and `đít` once in
+*"khóc đến đít rồi anh oeiii"*. Both are left blocked; the note is here so the
+next person can weigh them rather than rediscover them.
+
+Nicknames over the same eight rooms: **16 of 12,207 replaced**, every one
+correct — four phone numbers, one porn domain, and eleven obscene names.
 
 ### Result on the teomamne corpus
 

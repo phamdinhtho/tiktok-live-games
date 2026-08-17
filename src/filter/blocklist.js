@@ -57,8 +57,6 @@ export const BLOCKLIST = {
 		"dume",
 		"duma",
 		"dumemay",
-		"dit",
-		"deo",
 		"cutt",
 		"condi",
 		"conme",
@@ -120,6 +118,16 @@ export const BLOCKLIST = {
 	 *   vl     mild filler in ordinary Vietnamese chat; blocking it would eat
 	 *          a large share of normal messages for very little gain.
 	 *   cc     collides with too much, including ordinary abbreviations.
+	 *   deo    ← đéo, but also **đeo** (to wear), **dẻo** (supple) and **đèo**
+	 *          (to carry on a bike; a mountain pass). Removed from `exact`
+	 *          2026-08-17 after it silently ate 8 of 9 blocks in a wig-selling
+	 *          stream — "Cách đeo tóc có khó không" and seven like it.
+	 *   dit    ← địt, but also **đít** (backside).
+	 *
+	 * Both are still blocked in their real form by `exactDiacritic` below, so
+	 * removing them from `exact` costs no coverage at all. That is the pattern
+	 * to copy: a term whose stripped form is ambiguous belongs in
+	 * `exactDiacritic`, never in both.
 	 *
 	 * The rule: if you cannot say confidently that no ordinary sentence
 	 * contains it, it does not go in `exact` — put it in `exactDiacritic`, or
