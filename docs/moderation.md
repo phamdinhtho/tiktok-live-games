@@ -155,7 +155,53 @@ word is not great but is better than silently deleting what someone said.
 To extend it, run `--words` over a dump and look for shortcode names sitting
 near the top.
 
-## What the first real recordings showed
+## Built from a real room, 2026-08-17
+
+Thirty minutes of a busy Vietnamese gaming stream: **1,306 comments, 2,116
+distinct viewers, 346 distinct messages.**
+
+**34% of everything said in that room was a coordinated sexual insult aimed at
+the host**, copy-pasted by many accounts:
+
+```
+224x  TÈO MẬM PRIME 2019 ĐẦU CU BÚ DÁI 🥶…
+129x  TÈO MẬM PRIME 2019 BUCU🥶…
+ 76x  TÈO MẬM PRIME 2019 ĐẦU CU BÚ DÁI chó🥶…
+```
+
+All of it would have gone on screen. This is what the filter is for, and it is
+worth knowing that a quiet room and a hostile one are one click apart — the two
+rooms recorded before this had 0 offensive comments between them.
+
+### Why this needed a phrase list
+
+Every word in that insult is innocent on its own, and stripping tone marks
+destroys the difference completely:
+
+| Offensive | Normalises to | So does |
+| --- | --- | --- |
+| `dái` | `dai` | `dài` (long) · `dại` (foolish) · `dai` (chewy) |
+| `cu` | `cu` | `cụ` (grandfather) · `củ` (root) · `cũ` (old) |
+| `bú` | `bu` | `bụ` · `bù` |
+| `đầu cu` | `dau cu` | `đầu cũ` · `dấu cũ` |
+
+Blocking any single component would have eaten ordinary chat. So `phrases`
+matches whole token sequences with tone marks intact — `đầu cu` fires, and
+`đầu cung cấp` does not.
+
+### Result on that corpus
+
+| | |
+| --- | --- |
+| Comments blocked | 485 of 1,306 (37%) |
+| Distinct comments blocked | **15 of 346 — every one correct** |
+| False positives | **0** |
+| Nicknames replaced | 5 of 2,116 (0.2%), all correct: one porn link, four obscene names |
+
+The 15 break down as 10 harassment variants, 5 postings of one spammed
+11-digit number, and 3 profanity abbreviations.
+
+## What the first recordings showed
 
 Two live streams, 2026-08-17, about three minutes total: **56 comments, 0
 blocked.** No false positives on real Vietnamese chat — including messages the

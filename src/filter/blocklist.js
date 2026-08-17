@@ -84,7 +84,31 @@ export const BLOCKLIST = {
 	 *
 	 * @type {string[]}
 	 */
-	exactDiacritic: ["lồn", "cặc", "buồi", "đụ", "đéo", "đĩ", "địt", "đụt", "cứt", "đít"],
+	exactDiacritic: ["lồn", "cặc", "buồi", "đụ", "đéo", "đĩ", "địt", "đụt", "cứt", "đít", "bucu"],
+
+	/**
+	 * Whole PHRASES, matched with tone marks intact and on token boundaries.
+	 *
+	 * Some harassment is only offensive as a phrase — every word in it is
+	 * innocent alone, and stripping diacritics destroys the distinction
+	 * completely:
+	 *
+	 *   bú dái  → "bu dai", and so do  bù dài · bụ dại · bú dai
+	 *   đầu cu  → "dau cu", and so do  đầu cũ · dấu cũ · đau cu
+	 *
+	 * Blocking either component on its own would be far worse: `cu` collides
+	 * with cụ / củ / cũ, `bú` with bụ / bù, `dái` with dài / dại / dai.
+	 *
+	 * Taken from a real stream where **34% of all comments** were one of three
+	 * copy-pasted sexual insults aimed at the host. Every one of them would
+	 * have gone on screen.
+	 *
+	 * Matching is on whole tokens, so "đầu cu" does not fire inside
+	 * "đầu cung cấp".
+	 *
+	 * @type {string[]}
+	 */
+	phrases: ["bú dái", "đầu cu", "bú cu", "bú buồi", "liếm dái"],
 
 	/**
 	 * ⛔ DELIBERATELY NOT BLOCKED, and why. Do not "fix" these.

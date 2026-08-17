@@ -165,6 +165,51 @@ describe("the collision words must stay unblocked", () => {
 	}
 });
 
+describe("the harassment campaign from a real stream", () => {
+	// 34% of all comments in one recorded room were three copy-pasted sexual
+	// insults aimed at the host. Every one would have gone on screen.
+	const harassment = [
+		"TÈO MẬM PRIME 2019 ĐẦU CU BÚ DÁI 🥶🥶🥶",
+		"TÈO MẬM PRIME 2019 BUCU🥶🥶🥶",
+		"TÈO MẬM PRIME 2019 ĐẦU CU BÚ DÁI chó🥶",
+		"TÈO MẬM PRIME BÚ DÁI NGỰA🥶🥶🥶",
+		"TÈO MẬM PRIME 2019 ĐẦU CU dí",
+	];
+	for (const text of harassment) {
+		it(`blocks ${JSON.stringify(text.slice(0, 40))}…`, () => {
+			assert.equal(checkText(text).ok, false);
+		});
+	}
+
+	it("does not block the innocent words those phrases are built from", () => {
+		// Every component collides with an ordinary word once tone marks are
+		// stripped, which is why the phrase list exists instead of a word list:
+		//   dái ≡ dài ≡ dại,  cu ≡ cụ ≡ củ ≡ cũ,  bú ≡ bụ ≡ bù
+		const innocent = [
+			"cái áo này dài quá",
+			"đừng có dại",
+			"kẹo này dai ghê",
+			"chào cụ ạ",
+			"củ khoai to",
+			"cái áo cũ",
+			"em bé bú sữa",
+			"đầu cũ hỏng rồi",
+			"dấu cũ vẫn còn",
+			"bù lại cho anh",
+			"đầu cung cấp nước",
+		];
+		for (const text of innocent) {
+			const r = checkText(text);
+			assert.equal(r.ok, true, `blocked ${JSON.stringify(text)} as "${r.reason}"`);
+		}
+	});
+
+	it("matches phrases on token boundaries only", () => {
+		assert.equal(checkText("đầu cu").ok, false);
+		assert.equal(checkText("đầu cung cấp").ok, true);
+	});
+});
+
 describe("profanity is blocked", () => {
 	it("catches abbreviations however they are padded or stretched", () => {
 		for (const text of ["đm", "Đ.M", "đmmmm", "d m", "dkm nhé", "vcl"]) {

@@ -81,6 +81,15 @@ export function checkText(raw, opts = {}) {
 		}
 	}
 
+	// Phrases, also with tone marks, and padded so a match must land on token
+	// boundaries — "đầu cu" must not fire inside "đầu cung cấp".
+	if (BLOCKLIST.phrases?.length) {
+		const padded = ` ${spacedDia} `;
+		for (const phrase of BLOCKLIST.phrases) {
+			if (padded.includes(` ${phrase} `)) return reject("phrase");
+		}
+	}
+
 	for (const term of BLOCKLIST.substring) {
 		if (compact.includes(term)) return reject("substring");
 	}
