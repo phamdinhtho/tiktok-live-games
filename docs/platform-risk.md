@@ -55,6 +55,55 @@ counter anywhere.
 **Comment and nickname content.** See `docs/moderation.md`. Both are filtered
 before emission; a blocked comment produces no event at all.
 
+## Re-audit 2026-08-17, after the no-camera decision
+
+The first audit checked what the software does. It did not check what the
+*stream configuration* does, and the streamer has since chosen a scene with
+**no camera and no face** — the aquarium fills the frame alone. That moves two
+risks from theoretical to live.
+
+> **Source quality, stated honestly.** TikTok's own LIVE FAQ is a JavaScript
+> application and could not be read programmatically. What follows comes from
+> secondary policy summaries, not from TikTok's primary text. Treat it as a
+> strong signal, not as a quotation.
+
+**Unattended LIVE is explicitly prohibited.** TikTok bans low-quality content
+including *a blank screen, a static image, or a pre-recorded video looping for
+extended periods*. Violations remove the content and add a strike; strikes
+expire after 90 days.
+
+The aquarium is not a static image — it animates and it reacts to real viewers,
+so it does not meet the literal definition. But it resembles the target closely
+enough that the call belongs to an automated classifier and a reviewer, not to
+us. Every source agrees on the mitigation: **the host must talk and answer
+comments.** A mic-only stream with an animated scene is a hosted stream. The
+same scene left running while the streamer walks away is exactly what the rule
+exists to catch.
+
+This is a configuration risk, not a code risk, so it cannot be fixed here. It
+belongs in `docs/going-live.md` as an instruction, and it is there.
+
+**Music enforcement is stricter than this document claimed.** The earlier entry
+reasoned about *licences* and stopped there. The licence is only half of it:
+
+- TikTok runs **real-time audio detection during the broadcast** and can mute
+  the audio or end the stream mid-session, without warning.
+- Rights holders can request a mute while the stream is still running.
+- Royalty-free is only safe when the licence **explicitly covers live
+  streaming** — and holding a valid licence still does not prevent an automated
+  system from matching the track.
+
+For a scene with no camera, the music *is* the entire audio track, so a mute is
+not a degradation — it is the whole broadcast gone. The practical instruction is
+to watch the first fifteen minutes for a sudden mute and swap tracks if it
+happens, and to keep the licence file (`C:\stream-music\_giay-phep\`) for an
+appeal.
+
+Nothing in the repository changes as a result of either finding. Both are
+operating instructions, which is the point worth noticing: **this project's
+remaining platform risk now lives in how the stream is run, not in what the
+code does.**
+
 ## The remaining exposure
 
 **The wordlist is a starter, not a finished list.** It covers unambiguous

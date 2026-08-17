@@ -212,6 +212,33 @@ không con cá nào xuất hiện**. Refresh là xong.
 
 ---
 
+## ⛔ Hai điều phải nhớ suốt buổi live
+
+**1. Phải nói chuyện. Đừng bỏ mặc bể cá chạy một mình.**
+
+TikTok cấm dạng nội dung *màn hình trống, ảnh tĩnh, hoặc video quay sẵn phát lặp
+lâu*. Vi phạm là gỡ nội dung và cộng một gậy (hết hiệu lực sau 90 ngày).
+
+Bể cá **không phải ảnh tĩnh** — nó động và phản ứng theo người xem thật. Nhưng
+nếu bạn không có camera và cũng không nói gì, buổi live trông rất giống thứ mà
+điều khoản đó nhắm tới, và người phán xử là hệ thống tự động chứ không phải bạn.
+
+Cách an toàn: **bật micrô, nói chuyện, trả lời bình luận đều đặn.** Không cần
+bật camera. Có giọng người dẫn thì đó là buổi live có người trông, chỉ là hình
+nền khác thường.
+
+**2. Nghe kỹ 15 phút đầu xem nhạc có bị tắt tiếng không.**
+
+TikTok **dò nhạc theo thời gian thực trong lúc live** và có thể tắt tiếng hoặc
+cắt sóng giữa chừng, không báo trước. Giấy phép hợp lệ **không ngăn được** hệ
+thống tự động nhận nhầm.
+
+Với cảnh không có camera, nhạc là **toàn bộ âm thanh** — bị tắt tiếng là mất cả
+buổi. Thấy tiếng tự nhiên im thì đổi bài ngay. Giấy phép lưu ở
+`C:\stream-music\_giay-phep\` để khiếu nại khi cần.
+
+---
+
 ## Trong lúc live
 
 - Con cá đầu tiên xuất hiện khi có người xem **làm bất cứ việc gì** — chỉ cần
@@ -258,6 +285,9 @@ File dump chứa nickname và bình luận người thật, đã gitignore. Gi�
 - [ ] **Start Recording, quay 2 phút, xem lại** — rồi mới Start Streaming
 - [ ] **Sau khi đã lên sóng: chuột phải `Be ca` → Refresh** — bỏ bước này là bể
       trống cả buổi
+- [ ] **Bật micrô và nói chuyện** — cảnh không camera mà im lặng có thể bị coi là
+      live bỏ mặc
+- [ ] **Nghe 15 phút đầu** xem nhạc có bị TikTok tắt tiếng không
 
 Đã cấu hình sẵn, không cần đụng: khung 1080×1920 @ 30fps, nền trong suốt,
 *Shutdown when not visible* tắt, *Refresh when scene active* tắt, nhạc VLC trỏ
