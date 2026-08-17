@@ -38,22 +38,23 @@ npm start
 
 Kiểm tra: mở <http://localhost:3000> trong trình duyệt, phải thấy dashboard.
 
-## Bước 2 — Sửa tên TikTok trong OBS
+## Bước 2 — Tên TikTok trong OBS ✅ đã điền sẵn
 
-Cấu hình OBS đã được ghi sẵn. Bạn chỉ cần đổi **một chỗ duy nhất**.
-
-1. Mở OBS
-2. Trong khung **Sources**, bấm đúp vào **`Be ca`**
-3. Ở ô **URL**, tìm đoạn `id=DOI_TEN_TIKTOK_CUA_BAN`
-4. Thay `DOI_TEN_TIKTOK_CUA_BAN` bằng tên TikTok của bạn — **phần sau dấu `@`,
-   không gõ dấu `@`**
-5. **OK**
-
-URL sau khi sửa trông như thế này:
+Cấu hình OBS đã ghi sẵn **và đã điền tên `family_shop_vn`**. Bước này không còn
+việc gì phải làm — URL hiện tại của source `Be ca` là:
 
 ```
-http://localhost:3000/games/aquarium/index.html?id=tenban&layout=portrait&bpm=128
+http://localhost:3000/games/aquarium/index.html?id=family_shop_vn&layout=portrait&bpm=128
 ```
+
+Chỉ cần sửa lại nếu bạn **đổi TikTok ID**. Khi đó: bấm đúp vào **`Be ca`** trong
+khung **Sources**, sửa đoạn sau `id=` thành ID mới — **phần sau dấu `@`, không gõ
+dấu `@`** — rồi bấm **OK**.
+
+> Đã kiểm ngày 2026-08-17: mở đúng URL này khi chưa live thì báo *"The requested
+> user isn't online"*, nghĩa là TikTok **tìm thấy** tài khoản, chỉ là chưa phát.
+> Nếu gõ sai tên thì lỗi khác hẳn: *"Failed to retrieve Room ID"*. Nhớ cách phân
+> biệt này — nó cho biết ngay là sai tên hay chưa bật live.
 
 ### Ý nghĩa từng tham số
 
@@ -61,7 +62,7 @@ http://localhost:3000/games/aquarium/index.html?id=tenban&layout=portrait&bpm=12
 |---|---|
 | `id=` | Phòng live cần kết nối — tên TikTok của bạn |
 | `layout=portrait` | Khung dọc 1080×1920, đúng hình dạng điện thoại |
-| `safe=1` | *(không dùng nữa)* Ẩn toàn bộ chữ bình luận. Bộ lọc đã kiểm trên 3.397 comment thật từ 5 phòng, 0 chặn nhầm — nên bình luận hiện bình thường. Thêm lại nếu gặp phòng bất thường |
+| `safe=1` | *(không dùng nữa)* Ẩn toàn bộ chữ bình luận. Bộ lọc đã kiểm trên **5.487 comment thật từ 13 phòng** — nên bình luận hiện bình thường. Thêm lại nếu gặp phòng bất thường |
 | `bpm=128` | Cá nhún theo nhịp nhạc. 128 hợp với playlist bounce/house |
 
 ### Vì sao phải tự điền tên
@@ -204,8 +205,7 @@ File dump chứa nickname và bình luận người thật, đã gitignore. Gi�
 
 ## Bảng kiểm cuối cùng trước khi bấm Start Streaming
 
-- [ ] **Đổi `DOI_TEN_TIKTOK_CUA_BAN`** trong URL của source `Be ca` thành tên
-      TikTok của bạn — đây là việc duy nhất còn lại
+- [x] ~~Điền tên TikTok vào URL của source `Be ca`~~ — đã xong, `family_shop_vn`
 - [ ] Server đang chạy (`$env:DUMP_EVENTS=1; npm start`), cửa sổ để yên
 - [ ] **Bạn đang thực sự live trên TikTok** — kết nối vào phòng offline sẽ lỗi
 - [ ] Bật Settings → Advanced → Browser Source Hardware Acceleration
