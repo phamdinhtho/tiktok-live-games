@@ -109,6 +109,7 @@ http://localhost:3000/games/aquarium/index.html?id=<username>
 | `&bg=water` | Translucent blue wash. Reads as water, video still visible through it |
 | `&bg=tank` | Opaque tank with gravel, plants and glass vignette. A full-screen scene |
 | `&bpm=128` | Pulse the scene in time with the streamer's music. 40–220, off by default |
+| `&layout=portrait` | 1080×1920 for TikTok. Re-lays the scene out, not just a resize. Default is landscape 1920×1080 |
 
 **`bg=none` looks empty in a plain browser tab, and that is correct.** OBS
 composites this page over live video, so an opaque background would paint a

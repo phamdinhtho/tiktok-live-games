@@ -782,7 +782,8 @@ export class AquariumRenderer {
 		const { ctx } = this;
 		ctx.save();
 		ctx.translate(f.x, f.y);
-		ctx.scale(f.dir * f.scale, f.scale);
+		const es = this.cfg.entityScale ?? 1;
+		ctx.scale(f.dir * f.scale * es, f.scale * es);
 		ctx.globalAlpha = 0.35;
 		// Ambient fish are always the plain shape: they are scenery, and giving
 		// them fins would make them compete with the viewers who earned them.
@@ -802,8 +803,12 @@ export class AquariumRenderer {
 		// `f.phase` staggers each fish slightly, so the pond looks like a crowd
 		// moving to a beat rather than a single rigid animation.
 		const beat = this.pulse * (0.72 + 0.28 * Math.sin(f.phase ?? 0));
-		const scale = tier.scale * (1 + beat * 0.05);
-		const lift = beat * 7 * tier.scale;
+		// entityScale shrinks everything for the narrower portrait canvas, where
+		// a full-size leviathan would span half the screen.
+		const es = this.cfg.entityScale ?? 1;
+		const beatMul = 1 + beat * 0.05;
+		const scale = tier.scale * beatMul * es;
+		const lift = beat * 7 * tier.scale * es;
 
 		// Clamped to the water: a fish near the edge can be shoved a full
 		// surge-strength outward, and swimming off the canvas mid-broadcast is
@@ -830,10 +835,9 @@ export class AquariumRenderer {
 		// horizontally does not look like it is falling.
 		if (f.entering) ctx.rotate(Math.min(f.vy / 26, 1) * 1.15 * f.dir);
 		if (sprite) {
-			// The tier's scale is already baked into the sprite; only mirroring
-			// and the beat are applied here.
-			const beatMul = 1 + beat * 0.05;
-			ctx.scale(f.dir * beatMul, beatMul);
+			// The tier's scale is already baked into the sprite; only mirroring,
+			// the beat and the layout's entity scale are applied here.
+			ctx.scale(f.dir * beatMul * es, beatMul * es);
 			const i = Math.floor((((f.wobble % TWO_PI) + TWO_PI) % TWO_PI) / TWO_PI * BODY_FRAMES);
 			ctx.drawImage(sprite.frames[i], -sprite.ox, -sprite.oy, sprite.w, sprite.h);
 		} else {

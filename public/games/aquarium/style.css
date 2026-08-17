@@ -20,9 +20,12 @@ body {
 }
 
 /*
- * The canvas is authored at a fixed logical size (1920x1080) and scaled by CSS.
- * OBS sets the browser source dimensions; fighting that with breakpoints only
- * produces a layout that differs between preview and stream.
+ * The canvas is authored at a fixed logical size — 1920x1080, or 1080x1920 with
+ * ?layout=portrait — and scaled by CSS. OBS sets the browser source dimensions;
+ * fighting that with breakpoints only produces a layout that differs between
+ * preview and stream.
+ *
+ * Match the browser source to the layout, or the scene letterboxes.
  */
 canvas {
   display: block;

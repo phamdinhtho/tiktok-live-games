@@ -6,11 +6,21 @@
  * @module games/aquarium/main
  */
 
-import { CONFIG } from "./config.js";
+import { CONFIG, buildConfig } from "./config.js";
 import { AquariumEngine } from "./aquarium-engine.js";
 import { AquariumRenderer } from "./aquarium-render.js";
 
 const params = new URLSearchParams(location.search);
+
+/**
+ * ?layout=portrait|landscape
+ *
+ * Portrait (1080×1920) is the shape TikTok is actually watched in — a phone held
+ * upright. A landscape stream shows there as a strip across the middle with
+ * black above and below. Landscape stays the default so existing OBS setups and
+ * desktop development are unaffected.
+ */
+const cfg = buildConfig(params.get("layout") ?? CONFIG.layout);
 /** ?safe=1 renders nicknames only, no comment text. */
 const safeMode = params.get("safe") === "1";
 /** ?debug=1 shows an FPS and population readout. */
@@ -28,8 +38,10 @@ const background = params.get("bg") ?? CONFIG.background;
  */
 const bpm = params.get("bpm") ?? CONFIG.bpm;
 
-const engine = new AquariumEngine(CONFIG);
-const renderer = new AquariumRenderer(document.getElementById("stage"), CONFIG, {
+// Engine and renderer must share one config — the engine spawns fish inside
+// `water`, and the renderer draws that same water.
+const engine = new AquariumEngine(cfg);
+const renderer = new AquariumRenderer(document.getElementById("stage"), cfg, {
 	background,
 	bpm,
 });
@@ -64,12 +76,12 @@ TikTokBridge.on("reconnecting", (d) =>
 
 // A pond that goes quiet must still drain, so sweep on a timer rather than
 // only when an event arrives.
-setInterval(() => run(engine.sweep()), CONFIG.sweepIntervalMs);
+setInterval(() => run(engine.sweep()), cfg.sweepIntervalMs);
 
 if (debug) {
 	// Exposed only under ?debug=1 — lets the scene be inspected from a console,
 	// including OBS's remote debugger, without shipping a global in production.
-	window.__aquarium = { engine, renderer, CONFIG };
+	window.__aquarium = { engine, renderer, CONFIG: cfg };
 
 	const hud = document.createElement("div");
 	hud.className = "debug-hud";
@@ -77,7 +89,7 @@ if (debug) {
 	setInterval(() => {
 		const s = engine.stats();
 		hud.textContent =
-			`${renderer.fps} fps · ${s.active}/${CONFIG.maxFish} fish · ` +
+			`${renderer.fps} fps · ${cfg.layout} · ${s.active}/${cfg.maxFish} fish · ` +
 			`${s.known} known · ${renderer.fx.length} fx · ` +
 			`${renderer.bpm ? `${renderer.bpm}bpm` : "no beat"} · ` +
 			`crown:${s.crown ?? "—"} · ` +

@@ -184,6 +184,53 @@ export const CONFIG = {
  * @param {typeof CONFIG} [cfg]
  * @returns {{name: string, minCoins: number, scale: number, speed: number, glow?: boolean}}
  */
+/**
+ * Screen shapes.
+ *
+ * TikTok is watched on a phone held upright. A 16:9 stream shows there as a
+ * narrow strip across the middle with black above and below — the wrong shape
+ * for a scene whose entire job is stopping someone mid-scroll. Portrait is the
+ * right default for the platform; landscape stays for PC-style streams and for
+ * developing on a desktop monitor.
+ *
+ * A portrait canvas has the same pixel count as a landscape one, so this costs
+ * nothing in fill rate. It is narrower, though, and things sized for 1920 of
+ * width look enormous across 1080 — hence `entityScale`, and a lower cap.
+ */
+export const LAYOUTS = {
+	landscape: {
+		stage: { width: 1920, height: 1080 },
+		water: { top: 120, bottom: 980, left: 60, right: 1860 },
+		throne: { top: 210, bottom: 380, clearance: 0.05 },
+		maxFish: 120,
+		entityScale: 1,
+	},
+	portrait: {
+		stage: { width: 1080, height: 1920 },
+		water: { top: 170, bottom: 1830, left: 50, right: 1030 },
+		// Proportionally the same slice of the water as in landscape, but with
+		// more headroom: a crowned leviathan's crown reaches ~190px above it.
+		throne: { top: 280, bottom: 520, clearance: 0.05 },
+		// Narrower, so fewer fish fit side by side before it reads as soup.
+		maxFish: 90,
+		// A leviathan is ~500px long. Across 1080 of width that is half the
+		// screen; scaled down it stays impressive without swallowing the tank.
+		entityScale: 0.78,
+	},
+};
+
+/**
+ * Build a config for a screen shape.
+ *
+ * @param {"portrait"|"landscape"|string} [name]
+ * @param {typeof CONFIG} [base]
+ * @returns {typeof CONFIG}
+ */
+export function buildConfig(name, base = CONFIG) {
+	const layout = LAYOUTS[name] ?? LAYOUTS.landscape;
+	return { ...base, ...layout, layout: LAYOUTS[name] ? name : "landscape" };
+}
+
 export function tierForCoins(coins, cfg = CONFIG) {
 	return cfg.tiers.find((t) => coins >= t.minCoins) ?? cfg.tiers[cfg.tiers.length - 1];
 }

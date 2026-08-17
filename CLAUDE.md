@@ -115,9 +115,8 @@ Rebuilding the overlay layer as a club scene.
 - [x] Persistence — JSON per room, 90-day retention, 5000-record cap
 - [x] Collapse gift streaks and send `coins` as a total (contract gaps closed)
 - [x] `tiktok_join` — entering the room is enough to appear
-- [ ] **Portrait layout.** The scene is authored at 1920×1080 only. TikTok is
-      phone-first and a landscape stream is a strip in the middle of the screen —
-      wrong shape for something meant to stop a scroller. See @docs/going-live.md
+- [x] **Portrait layout** — `?layout=portrait` gives 1080×1920 with the water,
+      throne, entity scale and cap all re-laid out, not merely resized
 - [ ] **Never once tested against a real TikTok connection.** Every event so far
       has come from `MockSource`. The connector upgrade, the avatar paths and the
       sign-server dependency are all unverified against reality

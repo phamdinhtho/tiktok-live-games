@@ -44,7 +44,7 @@ On the dashboard, paste your TikTok username — the part after `@`, no `@` — 
 press Generate. Or write it by hand:
 
 ```
-http://localhost:3000/games/aquarium/index.html?id=YOURNAME&safe=1&bpm=128
+http://localhost:3000/games/aquarium/index.html?id=YOURNAME&layout=portrait&safe=1&bpm=128
 ```
 
 `safe=1` is deliberate for a first stream: viewers get their fish, but no comment
@@ -92,18 +92,22 @@ account.
 
 ## Orientation — read this before setting resolution
 
-TikTok accepts both, but it is a phone-first platform and a landscape stream
-shows as a narrow strip in the middle of a phone screen. For a scene whose whole
-purpose is stopping someone mid-scroll, that is the wrong shape.
+TikTok accepts both, but it is a phone-first platform. A landscape stream shows
+on a phone as a narrow strip across the middle with black above and below — for
+a scene whose whole purpose is stopping someone mid-scroll, that is the wrong
+shape. **Use portrait unless you have a reason not to.**
 
-| | Base/Output | Browser source |
-| --- | --- | --- |
-| **Portrait** — recommended for TikTok | 1080 × 1920 | 1080 × 1920 |
-| **Landscape** — what the overlay is authored at today | 1920 × 1080 | 1920 × 1080 |
+Three settings have to agree, or you get black bars or a cropped scene:
 
-⚠️ **The aquarium is currently authored for 1920 × 1080 only.** In a portrait
-stream it will letterbox into a band across the middle. Portrait support is a
-known gap, not a setting.
+| | OBS Base/Output | Browser source W×H | Overlay URL |
+| --- | --- | --- | --- |
+| **Portrait** — for TikTok | 1080 × 1920 | 1080 × 1920 | `&layout=portrait` |
+| **Landscape** — PC-style streams | 1920 × 1080 | 1920 × 1080 | *(default)* |
+
+Portrait is not just a resize. The scene re-lays itself out: the water is taller
+and narrower, the throne band moves, the fish are scaled down so a leviathan does
+not span half the screen, and the cap drops from 120 to 90 because fewer fish fit
+side by side before it reads as soup.
 
 ## Step 6 — Test before you go live
 
