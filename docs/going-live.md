@@ -20,9 +20,25 @@ màn hình Go Live.
 |---|---|
 | TikTok **1.000+ followers** | Bắt buộc |
 | **OBS Studio** 30 trở lên | <https://obsproject.com/download> — miễn phí |
-| **VLC** | Chỉ để phát cả thư mục nhạc |
+| **VLC — bản 64-bit** | Chỉ để phát cả thư mục nhạc. **Phải đúng 64-bit**, xem cảnh báo dưới |
 | **Node.js 20+** | Để chạy server này |
 | Nhạc trong `C:\stream-music\` | Xem `docs/music-starter.md` |
+
+> ⚠️ **VLC phải là bản 64-bit, không phải 32-bit.**
+>
+> OBS là chương trình 64-bit, nên nó chỉ nạp được thư viện VLC 64-bit. Cài nhầm
+> bản 32-bit thì source `Nhac` **hiện màu đỏ trong khung Sources và không có
+> kênh nào trong Audio Mixer** — nhạc im lặng hoàn toàn.
+>
+> Dấu hiệu nhận biết: VLC nằm ở `C:\Program Files (x86)\VideoLAN\` là **bản
+> 32-bit, sai**. Đúng thì phải ở `C:\Program Files\VideoLAN\`.
+>
+> Nút tải mặc định ở videolan.org đôi khi vẫn đưa bản 32-bit. Phải bấm mũi tên
+> cạnh nút tải và chọn đúng **Windows 64bit**. Cài đè lên bản cũ được, không cần
+> gỡ. Cài xong **khởi động lại OBS**.
+>
+> Gặp thật ngày 2026-08-17 và mất một lúc mới tìm ra, vì OBS không nói lý do —
+> nó chỉ tô đỏ cái tên.
 
 ---
 
