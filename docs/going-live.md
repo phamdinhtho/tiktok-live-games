@@ -52,7 +52,7 @@ Cấu hình OBS đã được ghi sẵn. Bạn chỉ cần đổi **một chỗ 
 URL sau khi sửa trông như thế này:
 
 ```
-http://localhost:3000/games/aquarium/index.html?id=tenban&layout=portrait&safe=1&bpm=128
+http://localhost:3000/games/aquarium/index.html?id=tenban&layout=portrait&bpm=128
 ```
 
 ### Ý nghĩa từng tham số
@@ -61,7 +61,7 @@ http://localhost:3000/games/aquarium/index.html?id=tenban&layout=portrait&safe=1
 |---|---|
 | `id=` | Phòng live cần kết nối — tên TikTok của bạn |
 | `layout=portrait` | Khung dọc 1080×1920, đúng hình dạng điện thoại |
-| `safe=1` | **Không hiện chữ bình luận.** Người xem vẫn có cá, chỉ là không hiện nội dung comment. Giữ nguyên cho buổi đầu — xem `docs/platform-risk.md` |
+| `safe=1` | *(không dùng nữa)* Ẩn toàn bộ chữ bình luận. Bộ lọc đã kiểm trên 3.397 comment thật từ 5 phòng, 0 chặn nhầm — nên bình luận hiện bình thường. Thêm lại nếu gặp phòng bất thường |
 | `bpm=128` | Cá nhún theo nhịp nhạc. 128 hợp với playlist bounce/house |
 
 ### Vì sao phải tự điền tên
@@ -176,22 +176,46 @@ Chạy được hết thì mới **Start Streaming**.
 - Nếu bể cạn dần và không có cá mới, xem cửa sổ server có chữ `reconnecting`
   không
 
-## Sau buổi live đầu
+## Thu dữ liệu trong lúc live
 
-Thu lại dữ liệu để lần sau bỏ được `safe=1`:
+Nên chạy server kiểu này mỗi buổi:
 
 ```powershell
-$env:DUMP_EVENTS=1; npm start        # chạy kiểu này TRONG lúc live
+$env:DUMP_EVENTS=1; npm start
 ```
 
+Không tốn gì, và mỗi buổi lại làm bộ lọc tốt hơn. Sau buổi live:
+
 ```bash
+node scripts/extract-comments.mjs fixtures/TENBAN.jsonl --blocked
 node scripts/extract-comments.mjs fixtures/TENBAN.jsonl --words
 ```
 
-Đọc danh sách từ, điền vào `src/filter/blocklist.js`, rồi buổi sau bỏ `safe=1`.
-Chi tiết ở `docs/moderation.md`.
+`--blocked` cho biết bộ lọc đã chặn gì — **đọc kỹ mục này**. Nếu thấy câu vô hại
+nào bị chặn, đó là lỗi cần sửa ngay, vì loại lỗi đó không ai báo cáo.
+
+`--words` cho từ mới để cân nhắc thêm vào `src/filter/blocklist.js`. Mỗi lần
+thêm từ, chạy `npm test` — bộ test có sẵn 16 câu thật mà từ mới **không được
+phép** chạm vào. Chi tiết ở `docs/moderation.md`.
+
+File dump chứa nickname và bình luận người thật, đã gitignore. Giữ trong máy.
 
 ---
+
+## Bảng kiểm cuối cùng trước khi bấm Start Streaming
+
+- [ ] **Đổi `DOI_TEN_TIKTOK_CUA_BAN`** trong URL của source `Be ca` thành tên
+      TikTok của bạn — đây là việc duy nhất còn lại
+- [ ] Server đang chạy (`$env:DUMP_EVENTS=1; npm start`), cửa sổ để yên
+- [ ] **Bạn đang thực sự live trên TikTok** — kết nối vào phòng offline sẽ lỗi
+- [ ] Bật Settings → Advanced → Browser Source Hardware Acceleration
+- [ ] Dán Server URL + Stream Key vào Settings → Stream
+- [ ] Bật bộ lọc từ khoá của TikTok: Settings → Privacy → Comments
+- [ ] **Start Recording, quay 2 phút, xem lại** — rồi mới Start Streaming
+
+Đã cấu hình sẵn, không cần đụng: khung 1080×1920 @ 30fps, nền trong suốt,
+*Shutdown when not visible* tắt, *Refresh when scene active* tắt, nhạc VLC trỏ
+`C:\stream-music` (20 bài) ở −18 dB, Desktop Audio tắt tiếng.
 
 ## Đã kiểm thật trong OBS
 
