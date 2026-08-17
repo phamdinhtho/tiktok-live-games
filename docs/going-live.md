@@ -166,6 +166,34 @@ Cần kiểm:
 
 Chạy được hết thì mới **Start Streaming**.
 
+> Lúc quay thử bạn **chưa** live, nên **bể sẽ trống và console báo lỗi kết nối** —
+> đúng như vậy, không phải hỏng. Lúc này chỉ kiểm bố cục, nhạc và dải đỏ.
+
+## Bước 6 — Refresh source SAU KHI đã lên sóng ⚠️
+
+**Đây là bước dễ bỏ sót nhất, và bỏ sót thì bể cá trống suốt buổi live.**
+
+Overlay chỉ thử kết nối **một lần**, lúc trang được nạp. Nếu lúc đó bạn chưa
+live thì nó báo lỗi rồi **nằm im luôn** — không tự thử lại. Cơ chế tự kết nối
+lại chỉ xử lý trường hợp *đang chạy rồi mới đứt*, không xử lý lần đầu thất bại.
+
+Mà thứ tự tự nhiên lại đúng là cái bẫy đó:
+
+```
+mở OBS  →  browser source nạp ngay  →  bạn chưa live  →  LỖI, nằm chết
+        →  Start Streaming  →  TikTok lên sóng  →  bể vẫn trống
+```
+
+Nên phải làm đúng thứ tự này:
+
+1. **Start Streaming** trong OBS
+2. Chờ TikTok hiện bạn **đang LIVE** thật (xem trên điện thoại hoặc web)
+3. Trong OBS, **chuột phải source `Be ca` → Refresh**
+4. Bể cá kết nối và cá bắt đầu xuất hiện
+
+Dấu hiệu nhận biết đã dính: sóng đã lên, có người xem, **nhưng bể trống trơn và
+không con cá nào xuất hiện**. Refresh là xong.
+
 ---
 
 ## Trong lúc live
@@ -212,6 +240,8 @@ File dump chứa nickname và bình luận người thật, đã gitignore. Gi�
 - [ ] Dán Server URL + Stream Key vào Settings → Stream
 - [ ] Bật bộ lọc từ khoá của TikTok: Settings → Privacy → Comments
 - [ ] **Start Recording, quay 2 phút, xem lại** — rồi mới Start Streaming
+- [ ] **Sau khi đã lên sóng: chuột phải `Be ca` → Refresh** — bỏ bước này là bể
+      trống cả buổi
 
 Đã cấu hình sẵn, không cần đụng: khung 1080×1920 @ 30fps, nền trong suốt,
 *Shutdown when not visible* tắt, *Refresh when scene active* tắt, nhạc VLC trỏ
@@ -239,6 +269,7 @@ Ngày 2026-08-17, OBS Studio 32.2.1 trên máy này:
 | Overlay đen sì | CSS nền trong suốt bị xoá hoặc sai |
 | Overlay trắng / không có gì | Server chưa chạy — kiểm <http://localhost:3000> |
 | Có nền nhưng không có cá | Sai tên TikTok trong URL, hoặc bạn chưa live |
+| **Đã lên sóng rồi mà bể vẫn trống** | Overlay nạp trước khi bạn live nên kết nối hỏng và không tự thử lại → chuột phải `Be ca` → **Refresh**. Xem Bước 6 |
 | Viền đen trên dưới | Độ phân giải OBS không khớp `layout=portrait` |
 | Cá bơi nhưng giật | Chưa bật Browser Source Hardware Acceleration |
 | Mất cá mỗi lần đổi scene | *Shutdown source when not visible* đang bật |
