@@ -96,6 +96,21 @@ thì lúc hỏng sẽ không biết hỏng ở đâu.
 
 Đây cũng chính là cách thu dump để soạn danh sách chặn — không cần bạn phải live.
 
+**Việc này không ảnh hưởng gì tới người ta.** Kết nối chỉ đọc, không đăng gì,
+không thả tim, không hiện tên bạn trong phòng họ. Nó nhận đúng dữ liệu mà TikTok
+vốn đã hiển thị công khai cho mọi người đang xem live đó.
+
+Nhưng có **một ranh giới** cần giữ:
+
+> ⛔ **Kiểm thử thì để trong máy. Đừng bấm Start Streaming.**
+>
+> Xem trong trình duyệt hoặc trong khung preview của OBS thì không sao. Nhưng
+> phát tên và avatar người xem của streamer khác lên **kênh của bạn** là chuyện
+> khác hẳn — đó là đưa dữ liệu người lạ lên sóng của mình mà không có lý do gì.
+
+Và file dump chứa nickname, bình luận của người thật. Đó là lý do `fixtures/`
+nằm trong `.gitignore`. Dùng để soạn danh sách chặn, giữ trong máy, đừng chia sẻ.
+
 ## Bước 3 — Những thứ đã cấu hình sẵn
 
 Không cần làm gì, nhưng nên biết là có, phòng khi cần chỉnh:
