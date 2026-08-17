@@ -50,6 +50,25 @@ export function normalizeUser(raw) {
 }
 
 /**
+ * Pull the comment text out of a raw chat event.
+ *
+ * v2 names it `content`; v1 called it `comment`. Reading only the old name
+ * meant every comment normalised to "" and was then correctly rejected as
+ * empty — 40 comments recorded from a real stream, 0 delivered, with the filter
+ * taking the blame for a field-name bug.
+ *
+ * Exported so the dump-analysis tooling reads the text the same way the
+ * pipeline does. When that knowledge lived in two places, the second copy was
+ * still wrong after the first was fixed.
+ *
+ * @param {Object} raw
+ * @returns {string}
+ */
+export function chatText(raw) {
+	return String(raw?.content ?? raw?.comment ?? "").trim();
+}
+
+/**
  * Normalize chat event.
  *
  * Returns `null` when the comment fails moderation. Dropping the event beats
@@ -61,11 +80,7 @@ export function normalizeUser(raw) {
  * @returns {{user: Object, comment: string, timestamp: number}|null}
  */
 export function normalizeChat(raw) {
-	// v2 names the text `content`. v1 called it `comment`, and reading only the
-	// old name meant every comment normalised to "" and was then correctly
-	// rejected as empty — 40 comments recorded from a real stream, 0 delivered,
-	// and the filter took the blame for a field-name bug.
-	const comment = (raw.content ?? raw.comment ?? "").trim();
+	const comment = chatText(raw);
 	if (!checkText(comment).ok) return null;
 
 	return {

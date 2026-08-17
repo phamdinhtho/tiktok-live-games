@@ -22,6 +22,9 @@ import readline from "node:readline";
 
 import { checkText } from "../src/filter/index.js";
 import { normalize } from "../src/filter/vietnamese.js";
+// Same helper the pipeline uses, so this tool cannot drift from it on a field
+// rename — which is exactly what happened once already.
+import { chatText } from "../src/lib/tiktokEventNormalizer.js";
 
 const [, , file, mode = ""] = process.argv;
 
@@ -56,7 +59,7 @@ for await (const line of rl) {
 	}
 	if (rec?.type !== "chat") continue;
 
-	const text = (rec.data?.comment ?? "").trim();
+	const text = chatText(rec.data);
 	if (!text) continue;
 
 	total++;

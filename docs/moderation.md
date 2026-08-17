@@ -136,6 +136,24 @@ The filter is the middle layer. Do not treat it as the whole defence.
    nicknames only, no comment text. Not built yet; it belongs with the first
    overlay that renders comments as a first-class element.
 
+## What the first real recordings showed
+
+Two live streams, 2026-08-17, about three minutes total: **56 comments, 0
+blocked.** No false positives on real Vietnamese chat — including messages the
+patterns could plausibly have caught, like `1k tung xx nhà ơi` and comments
+containing `@mentions`.
+
+No profanity appeared either, so nothing was added to the wordlist. **56
+comments is far too small a sample to build one from** — one of the two streams
+was an English class where forty people typed variations of the same sentence.
+The starter list stands until a longer recording of a busier room exists.
+
+The recordings did prove something else though. `extract-comments.mjs` reported
+zero chat events, because it read the comment text from `comment` while v2 sends
+`content` — the same field-name bug that had just been fixed in the normalizer,
+still present in the tool because the knowledge lived in two places. Both now
+call `chatText()`. If you add another consumer of raw chat, call it too.
+
 ## Testing
 
 ```bash
