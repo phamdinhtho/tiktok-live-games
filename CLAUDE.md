@@ -117,9 +117,11 @@ Rebuilding the overlay layer as a club scene.
 - [x] `tiktok_join` — entering the room is enough to appear
 - [x] **Portrait layout** — `?layout=portrait` gives 1080×1920 with the water,
       throne, entity scale and cap all re-laid out, not merely resized
-- [ ] **Never once tested against a real TikTok connection.** Every event so far
-      has come from `MockSource`. The connector upgrade, the avatar paths and the
-      sign-server dependency are all unverified against reality
+- [x] **Verified against a real TikTok live** (2026-08-17). Chat, likes, joins,
+      avatars and the sign server all confirmed. It found three v1 field names
+      that had survived the v2 upgrade and were silently breaking chat and likes
+- [ ] **Gifts are still unverified** — none occurred during the recorded session,
+      so the gift shape remains an assumption. Record a stream that receives some
 - [ ] Record a live Vietnamese stream → populate `BLOCKLIST.exact`, recalibrate
       the mock's event mix, confirm real avatar and gift shapes
 - [ ] `?safe=1` and `?bpm=` on the dashboard, so a streamer never edits a URL

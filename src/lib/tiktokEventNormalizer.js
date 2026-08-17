@@ -61,7 +61,11 @@ export function normalizeUser(raw) {
  * @returns {{user: Object, comment: string, timestamp: number}|null}
  */
 export function normalizeChat(raw) {
-	const comment = (raw.comment || "").trim();
+	// v2 names the text `content`. v1 called it `comment`, and reading only the
+	// old name meant every comment normalised to "" and was then correctly
+	// rejected as empty — 40 comments recorded from a real stream, 0 delivered,
+	// and the filter took the blame for a field-name bug.
+	const comment = (raw.content ?? raw.comment ?? "").trim();
 	if (!checkText(comment).ok) return null;
 
 	return {
@@ -80,10 +84,12 @@ export function normalizeChat(raw) {
  * @returns {{user: Object, likeCount: number, totalLikeCount: number, timestamp: number}}
  */
 export function normalizeLike(raw) {
+	// Same v1→v2 rename as the chat text: `count` and `total` now, and reading
+	// only the old names reported every like as zero.
 	return {
 		user: normalizeUser(raw),
-		likeCount: raw.likeCount || 0,
-		totalLikeCount: raw.totalLikeCount || 0,
+		likeCount: Number(raw.count ?? raw.likeCount ?? 0),
+		totalLikeCount: Number(raw.total ?? raw.totalLikeCount ?? 0),
 		timestamp: Date.now(),
 	};
 }

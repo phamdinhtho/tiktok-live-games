@@ -44,6 +44,39 @@ const DUMPED_EVENTS = [
 	WebcastEvent.SOCIAL,
 ];
 
+/**
+ * Turn whatever the connector throws or emits into a readable line.
+ *
+ * `String(err)` on a plain object gives "[object Object]", and that is exactly
+ * what the ERROR handler logged while a paid-plan signing failure went
+ * undiagnosed — the real message was sitting in a nested field the whole time.
+ * An error channel that cannot describe its own errors is worse than none.
+ *
+ * @param {unknown} err
+ * @returns {string}
+ */
+function describeError(err) {
+	if (!err) return "unknown error";
+	if (typeof err === "string") return err;
+	if (err instanceof Error) return err.message;
+
+	// Connector errors arrive as plain objects; dig for anything human-readable
+	// before falling back to dumping the shape.
+	const nested = err.exception ?? err.error ?? err.cause;
+	const message =
+		err.message ??
+		err.reason ??
+		err.description ??
+		(nested && (nested.message ?? nested.reason));
+	if (message) return String(message);
+
+	try {
+		return JSON.stringify(err);
+	} catch {
+		return Object.prototype.toString.call(err);
+	}
+}
+
 class TikTokService {
 	constructor() {
 		// Singleton pattern - ensure only one instance exists
@@ -117,7 +150,25 @@ class TikTokService {
 						processInitialData: false,
 						// Throws UserOfflineError instead of hanging when nobody is live.
 						fetchRoomInfoOnConnect: true,
-						enableExtendedGiftInfo: true,
+						/*
+						 * MUST stay false. It was carried over from the v1 config
+						 * during the v2 upgrade without being questioned, and in v2
+						 * it fetches the room gift list from a Euler Stream endpoint
+						 * that requires a paid Business plan. The whole connection
+						 * then fails to sign:
+						 *
+						 *   [fetchWebcastSignatureFromEulerRoute] Failed to sign a
+						 *   request: This endpoint requires a Business plan.
+						 *
+						 * Verified as the cause, not a rate limit: with it false the
+						 * connection succeeds three times back to back with no delay;
+						 * with it true it fails every time.
+						 *
+						 * Nothing needs it. The normalizer reads `extendedGiftInfo`
+						 * only as a fallback behind `giftDetails`, which arrives on
+						 * the gift message itself.
+						 */
+						enableExtendedGiftInfo: false,
 					});
 
 			if (mock.enabled) {
@@ -252,7 +303,7 @@ class TikTokService {
 			});
 
 			connection.on(ControlEvent.ERROR, (err) => {
-				const message = err?.message ?? String(err);
+				const message = describeError(err);
 				console.error(`[TikTokService] Error for ${username}:`, message);
 				io.to(username).emit("tiktok_error", {
 					message,

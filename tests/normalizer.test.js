@@ -168,16 +168,31 @@ describe("normalizeGift — shape", () => {
 });
 
 describe("normalizeChat / normalizeLike / normalizeJoin", () => {
-	it("preserves comment casing", () => {
+	// The field names below are taken from a real recorded stream, not from
+	// documentation. Reading only the v1 names shipped two silent failures:
+	// every comment normalised to "" and was dropped as empty, and every like
+	// reported a count of zero.
+	it("reads the comment text from the v2 field", () => {
+		const c = normalizeChat({ user: rawUser(), content: "Hay Quá" });
+		assert.equal(c.comment, "Hay Quá");
+	});
+
+	it("still reads the v1 comment field", () => {
 		const c = normalizeChat({ user: rawUser(), comment: "Hay Quá" });
 		assert.equal(c.comment, "Hay Quá");
 	});
 
 	it("drops a comment that fails the filter", () => {
-		assert.equal(normalizeChat({ user: rawUser(), comment: "zalo 0912345678" }), null);
+		assert.equal(normalizeChat({ user: rawUser(), content: "zalo 0912345678" }), null);
 	});
 
-	it("reads like counts", () => {
+	it("reads like counts from the v2 fields", () => {
+		const l = normalizeLike({ user: rawUser(), count: 15, total: 39198 });
+		assert.equal(l.likeCount, 15);
+		assert.equal(l.totalLikeCount, 39198);
+	});
+
+	it("still reads the v1 like fields", () => {
 		const l = normalizeLike({ user: rawUser(), likeCount: 5, totalLikeCount: 900 });
 		assert.equal(l.likeCount, 5);
 		assert.equal(l.totalLikeCount, 900);
