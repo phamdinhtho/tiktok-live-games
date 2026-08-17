@@ -11,6 +11,13 @@
 
 import { CONFIG, tierForCoins } from "./config.js";
 
+/**
+ * The frame every motion constant in this file is written against. Real
+ * elapsed time is divided by it to get a scale factor, so the scene swims at
+ * the same speed whether it is running at 60fps in Chrome or 30fps in OBS.
+ */
+const FRAME_MS = 1000 / 60;
+
 /** Hoisted so the strings are identical every frame and never rebuilt. */
 const NAME_FONT = "600 15px system-ui, sans-serif";
 const BUBBLE_FONT = "16px system-ui, sans-serif";
@@ -455,6 +462,19 @@ export class AquariumRenderer {
 	_update(t) {
 		const w = this.cfg.water;
 
+		/*
+		 * Motion is expressed per 60fps frame and scaled to real elapsed time.
+		 * Without this the whole scene runs at whatever speed the frame rate
+		 * happens to be — and OBS caps a browser source at 30fps, so a scene
+		 * tuned in Chrome would swim at half speed on the actual broadcast.
+		 *
+		 * Clamped at 4 (~15fps) so a stall — a scene switch, a GC pause, the
+		 * streamer dragging a window — resumes the animation instead of
+		 * teleporting every fish across the tank in one frame.
+		 */
+		const k = Math.min(4, (t - (this._lastT ?? t - FRAME_MS)) / FRAME_MS) || 1;
+		this._lastT = t;
+
 		// Sharp attack, quick decay — the shape of a drum hit. A sine would
 		// give a slow swell that reads as drifting rather than as a beat.
 		this.pulse = this.beatMs ? (1 - ((t % this.beatMs) / this.beatMs)) ** 3 : 0;
@@ -490,18 +510,18 @@ export class AquariumRenderer {
 			// fish settles back to stately once it arrives.
 			const eff = role === "king" && f.y > th.bottom ? Math.max(speed, 2.2) : speed;
 
-			f.x += dx * 0.004 * eff;
-			f.y += dy * 0.004 * eff;
+			f.x += dx * 0.004 * eff * k;
+			f.y += dy * 0.004 * eff * k;
 
 			// Anyone but the king who is still inside the band drifts down out
 			// of it, rather than being teleported — includes fish that were
 			// already up there when the crown changed hands.
 			if (role !== "king" && f.y < th.bottom) {
-				f.y += (th.bottom - f.y) * th.clearance;
+				f.y += (th.bottom - f.y) * th.clearance * k;
 			}
 
 			f.dir = dx >= 0 ? 1 : -1;
-			f.wobble += 0.05 * eff;
+			f.wobble += 0.05 * eff * k;
 		};
 
 		for (const f of this.ambient) swim(f, 0.8);
@@ -512,9 +532,9 @@ export class AquariumRenderer {
 			// be steering, and the throne clearance must not shove it sideways
 			// before it has even landed.
 			if (f.entering) {
-				f.vy += 1.15;
-				f.y += f.vy;
-				f.wobble += 0.12;
+				f.vy += 1.15 * k;
+				f.y += f.vy * k;
+				f.wobble += 0.12 * k;
 				if (f.y >= w.top) {
 					f.entering = false;
 					f.vy = 0;
@@ -536,8 +556,11 @@ export class AquariumRenderer {
 			// replacing it, so a push never fights the pathfinding or strands a
 			// fish outside the water. It simply decays back to zero.
 			if (f.pushX || f.pushY) {
-				f.pushX *= 0.94;
-				f.pushY *= 0.94;
+				// Exponential decay, so the per-frame factor is raised to k
+				// rather than multiplied by it.
+				const decay = 0.94 ** k;
+				f.pushX *= decay;
+				f.pushY *= decay;
 				if (Math.abs(f.pushX) < 0.5) f.pushX = 0;
 				if (Math.abs(f.pushY) < 0.5) f.pushY = 0;
 			}

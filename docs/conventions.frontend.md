@@ -94,6 +94,12 @@ with avatars and labels, move to WebGL (PixiJS) — and measure with
 
 Either way:
 
+- **Scale motion by elapsed time, never by the frame.** `x += speed` makes the
+  whole scene run at whatever frame rate it happens to get, and OBS caps a
+  browser source at 30fps — so a scene tuned in Chrome at 60fps plays at half
+  speed on the actual broadcast, which is the one place nobody is watching a
+  frame counter. Multiply by `dt / (1000/60)` and clamp the factor (~4) so a
+  scene switch or a GC pause resumes rather than teleporting everything.
 - Create `Text` objects once and mutate `.text`. Allocating text per frame is
   the classic overlay FPS leak.
 - Cache avatar textures by URL, with a capped cache.

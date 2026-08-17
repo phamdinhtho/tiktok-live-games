@@ -120,8 +120,11 @@ Rebuilding the overlay layer as a club scene.
 - [x] **Verified against a real TikTok live** (2026-08-17). Chat, likes, joins,
       avatars and the sign server all confirmed. It found three v1 field names
       that had survived the v2 upgrade and were silently breaking chat and likes
-- [ ] **Gifts are still unverified** — none occurred during the recorded session,
-      so the gift shape remains an assumption. Record a stream that receives some
+- [x] **Gift shape verified on real traffic** (2026-08-17, 13 rooms). 95 gifts,
+      15 distinct types, 20 arriving as collapsed streaks. `large` confirmed by
+      a real 40× Finger Heart (200 coins) and a Balloon Box (100). Still
+      unobserved: a single gift ≥1,000 coins, so the top of the ladder rests on
+      injected events rather than recorded ones
 - [ ] Record a live Vietnamese stream → populate `BLOCKLIST.exact`, recalibrate
       the mock's event mix, confirm real avatar and gift shapes
 - [ ] `?safe=1` and `?bpm=` on the dashboard, so a streamer never edits a URL
