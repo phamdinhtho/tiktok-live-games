@@ -211,9 +211,33 @@ Ngày 2026-08-17, OBS Studio 32.2.1 trên máy này:
 
 | Hiện tượng | Nguyên nhân |
 |---|---|
+| **Có tim, có người vào, nhưng không có comment nào** | Kết nối đã "mỏi" — **khởi động lại server**. Xem mục dưới |
 | Overlay đen sì | CSS nền trong suốt bị xoá hoặc sai |
 | Overlay trắng / không có gì | Server chưa chạy — kiểm <http://localhost:3000> |
 | Có nền nhưng không có cá | Sai tên TikTok trong URL, hoặc bạn chưa live |
 | Viền đen trên dưới | Độ phân giải OBS không khớp `layout=portrait` |
 | Cá bơi nhưng giật | Chưa bật Browser Source Hardware Acceleration |
 | Mất cá mỗi lần đổi scene | *Shutdown source when not visible* đang bật |
+
+## ⚠️ Kết nối có thể "mỏi" một phần
+
+Quan sát được ngày 2026-08-17 và tái hiện hai lần: một server chạy lâu **vẫn
+nhận tim và người vào phòng, nhưng ngừng hẳn nhận comment**. Nghe thẳng vào
+connector cùng lúc thì comment vẫn về bình thường — nên không phải TikTok ngừng
+gửi, cũng không phải bộ lọc chặn.
+
+Khởi động lại server là hết ngay.
+
+**Vì sao thì mình chưa chứng minh được.** Kết nối không hề "đứt" — nó vẫn sống,
+vẫn giao một phần sự kiện. Nghĩa là cơ chế tự kết nối lại **không kích hoạt**,
+vì nó chỉ phản ứng khi mất kết nối hẳn.
+
+Cách nhận biết và xử lý khi đang live:
+
+1. Thấy cá vẫn xuất hiện, tim vẫn chạy, nhưng **không bong bóng chữ nào** trong
+   nhiều phút, dù phòng có người nói
+2. `Ctrl+C` cửa sổ server, chạy `npm start` lại
+3. Trong OBS, chuột phải source `Be ca` → **Refresh**
+
+Mất khoảng 10 giây, và bể cá dựng lại từ đầu — nhưng bậc cá thì **không mất**,
+vì nó lưu ở phía server.

@@ -44,20 +44,22 @@ const stats = { checked: 0, blocked: 0 };
  * Decide whether a piece of viewer text may be shown on stream.
  *
  * @param {unknown} raw - Text as received from TikTok
+ * @param {{skipPatterns?: string[], maxLength?: number}} [opts]
  * @returns {FilterResult}
  */
-export function checkText(raw) {
+export function checkText(raw, opts = {}) {
 	stats.checked++;
 
 	if (typeof raw !== "string") return reject("not_text");
 
 	const visible = stripInvisible(raw);
 	if (!visible) return reject("empty");
-	if (visible.length > MAX_COMMENT_LENGTH) return reject("too_long");
+	if (visible.length > (opts.maxLength ?? MAX_COMMENT_LENGTH)) return reject("too_long");
 
 	// Patterns run against the raw text: normalization folds digits into
 	// letters, which would destroy phone numbers before they can be matched.
 	for (const { re, reason } of BLOCKLIST.patterns) {
+		if (opts.skipPatterns?.includes(reason)) continue;
 		// Guard against a stateful regex from a stray /g flag.
 		re.lastIndex = 0;
 		if (re.test(raw)) return reject(reason);
@@ -104,7 +106,20 @@ export function cleanName(raw) {
 	const truncated = visible.slice(0, MAX_NAME_LENGTH).trim();
 	if (!truncated) return FALLBACK_NAME;
 
-	return checkText(truncated).ok ? truncated : FALLBACK_NAME;
+	/*
+	 * Nicknames are judged more loosely than comments, and `domain` is the
+	 * reason why. It matches any word ending in a known TLD, which is right for
+	 * a comment — a bare domain is the dominant spam form — and wrong for a
+	 * 20-character display name. Observed on a real stream: "Anhnongdan.VN"
+	 * became "Khách", and putting .VN in a name is ordinary in Vietnam.
+	 *
+	 * The narrower patterns still apply. A nickname cannot be clicked, so a
+	 * domain-shaped name is close to harmless, while a phone number or an
+	 * off-platform handle in a name is still a funnel worth stopping.
+	 */
+	return checkText(truncated, { skipPatterns: ["domain"] }).ok
+		? truncated
+		: FALLBACK_NAME;
 }
 
 /**

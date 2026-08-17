@@ -246,6 +246,22 @@ describe("cleanName", () => {
 		assert.equal(cleanName("zalo 0912345678"), "Khách");
 	});
 
+	it("allows a domain-shaped nickname, which a comment would not be", () => {
+		// Observed on a real Vietnamese stream: "Anhnongdan.VN" was being
+		// replaced with the fallback. Putting .VN in a display name is ordinary,
+		// and a nickname cannot be clicked.
+		assert.equal(cleanName("Anhnongdan.VN"), "Anhnongdan.VN");
+		assert.equal(cleanName("Shop.online"), "Shop.online");
+		// ...while the same string in a comment is still spam.
+		assert.equal(checkText("mua tại Anhnongdan.VN").reason, "domain");
+	});
+
+	it("still blocks the narrower funnels in a nickname", () => {
+		assert.equal(cleanName("zalo 0912345678"), "Khách");
+		assert.equal(cleanName("telegram me"), "Khách");
+		assert.equal(cleanName("a@b.com"), "Khách");
+	});
+
 	it("strips invisible padding but keeps the visible name", () => {
 		assert.equal(cleanName(ZWSP + "Minh Anh" + ZWSP), "Minh Anh");
 	});
