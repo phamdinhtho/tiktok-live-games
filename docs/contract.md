@@ -4,8 +4,26 @@ The single boundary in this project. Everything the frontend is allowed to know
 about live data is declared here.
 
 **Status: this documents the shape the code emits *today*, traced from
-`src/lib/tiktokEventNormalizer.js` and verified against live output.** It is not
-an aspirational design. Anything still wrong or incomplete is marked inline.
+`src/lib/tiktokEventNormalizer.js`.** It is not an aspirational design. Anything
+still wrong or incomplete is marked inline.
+
+**Verified against two real TikTok lives on 2026-08-17** — chat, likes, joins,
+gifts, streaks and avatars all confirmed end to end. That session found five
+upstream field names that the v1→v2 upgrade had missed, every one of them
+failing silently rather than loudly:
+
+| Read | Actually | Symptom |
+| --- | --- | --- |
+| `comment` | `content` | every comment dropped as empty |
+| `likeCount` / `totalLikeCount` | `count` / `total` | every like reported 0 |
+| `giftDetails` | `gift` | — |
+| `gift.giftName` | `gift.name` | every gift named "Unknown Gift" |
+| `gift.giftType` | `gift.type` | no streak ever collapsed |
+
+The lesson is in `docs/moderation.md` too: **a wrong field name looks exactly
+like a working filter.** Nothing throws, nothing logs, the payload is simply
+empty and gets rejected downstream for a reason that is technically true and
+completely misleading.
 
 **Rule:** the frontend must never read a field that is not listed here. If you
 need a value TikTok provides but this document doesn't, add it here first, then

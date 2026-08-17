@@ -137,21 +137,32 @@ export function categorizeGift(coins) {
  * @returns {{user: Object, giftId: number, giftName: string, count: number, unitCoins: number, coins: number, tier: string, timestamp: number}|null}
  */
 export function normalizeGift(raw) {
-	const details = raw.giftDetails ?? raw.extendedGiftInfo ?? raw.gift ?? {};
+	/*
+	 * Field names below are taken from a recorded real stream. `giftDetails`
+	 * does not exist in v2 at all — the gift sits in `raw.gift`, and inside it
+	 * the name is `name` (not `giftName`) and the streak flag is `type` (not
+	 * `giftType`). Reading the documented names gave every gift the name
+	 * "Unknown Gift" and a streak flag of undefined, so no streak ever
+	 * collapsed: five raw messages for three real gifts all went through.
+	 */
+	const details = raw.gift ?? raw.giftDetails ?? raw.extendedGiftInfo ?? {};
 
-	const streakable = Number(details.giftType ?? raw.giftType ?? 0) === 1;
+	// type 1 = streakable, and only its terminating message carries the true
+	// count. Gate on streakable first: a one-shot gift also arrives with
+	// repeatEnd 0, so keying on repeatEnd alone would drop it.
+	const streakable = Number(details.type ?? details.giftType ?? raw.giftType ?? 0) === 1;
 	if (streakable && !raw.repeatEnd) return null;
 
 	const unitCoins = Number(
-		raw.diamondCount ?? details.diamondCount ?? raw.giftValue ?? 1,
+		details.diamondCount ?? raw.diamondCount ?? raw.giftValue ?? 1,
 	);
 	const count = Number(raw.repeatCount ?? 1) || 1;
 	const coins = unitCoins * count;
 
 	return {
 		user: normalizeUser(raw),
-		giftId: Number(raw.giftId ?? details.giftId ?? 0),
-		giftName: raw.giftName || details.giftName || "Unknown Gift",
+		giftId: Number(raw.giftId ?? details.id ?? 0),
+		giftName: details.name || raw.giftName || details.giftName || "Unknown Gift",
 		count,
 		unitCoins,
 		coins,

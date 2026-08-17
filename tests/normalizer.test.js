@@ -29,18 +29,35 @@ const rawUser = (over = {}) => ({
 	...over,
 });
 
-/** A streakable (giftType 1) raw gift tick. */
+/*
+ * Shapes below are copied from a recorded real stream, not from docs.
+ * v2 puts the gift in `gift`, names it `name`, and flags streakability with
+ * `type` — `giftDetails`/`giftName`/`giftType` do not exist. Getting this wrong
+ * gave every gift the name "Unknown Gift" and collapsed no streaks at all.
+ */
+
+/** A streakable (type 1) raw gift tick — a real Rose. */
 const rawStreak = (repeatCount, repeatEnd, over = {}) => ({
 	user: rawUser(),
 	giftId: "5655",
 	repeatCount,
 	repeatEnd: repeatEnd ? 1 : 0,
-	giftDetails: { giftName: "Rose", giftType: 1, diamondCount: 1 },
+	gift: { id: "5655", name: "Rose", type: 1, diamondCount: 1 },
 	...over,
 });
 
-/** A one-shot (giftType 0) raw gift. */
+/** A one-shot (type 2) raw gift — a real Love You, which arrives with repeatEnd 0. */
 const rawOneShot = (over = {}) => ({
+	user: rawUser(),
+	giftId: "6671",
+	repeatCount: 1,
+	repeatEnd: 0,
+	gift: { id: "6671", name: "Love You", type: 2, diamondCount: 199 },
+	...over,
+});
+
+/** The v1 shape, still accepted so an upstream change degrades rather than breaks. */
+const rawLegacy = (over = {}) => ({
 	user: rawUser(),
 	giftId: "6246",
 	repeatCount: 1,
@@ -121,15 +138,45 @@ describe("normalizeGift — streak collapsing", () => {
 	it("passes a non-streakable gift straight through", () => {
 		const g = normalizeGift(rawOneShot());
 		assert.notEqual(g, null);
-		assert.equal(g.coins, 1000);
+		assert.equal(g.coins, 199);
 		assert.equal(g.tier, "large");
 	});
 
-	it("does not drop a non-streakable gift that lacks repeatEnd", () => {
-		// giftType 0 never streaks, so repeatEnd is meaningless for it and
-		// must not be used as a gate.
+	it("does not drop a one-shot gift just because repeatEnd is 0", () => {
+		// Observed on a real stream: a type-2 gift arrives with repeatEnd 0.
+		// Gating on repeatEnd alone would silently swallow every single gift
+		// that is not part of a streak.
 		const g = normalizeGift(rawOneShot({ repeatEnd: 0 }));
 		assert.notEqual(g, null);
+		assert.equal(g.giftName, "Love You");
+	});
+
+	it("reproduces a real recorded session exactly", () => {
+		// Five raw messages from one live: a Love You, then a 5-Rose streak,
+		// then a single Rose. Correct handling delivers three gifts worth 205
+		// coins in total.
+		const session = [
+			rawOneShot(),
+			rawStreak(5, false),
+			rawStreak(5, true),
+			rawStreak(1, false),
+			rawStreak(1, true),
+		].map((r) => normalizeGift(r));
+
+		const delivered = session.filter(Boolean);
+		assert.equal(delivered.length, 3, "streaks did not collapse");
+		assert.deepEqual(
+			delivered.map((g) => `${g.giftName} x${g.count}`),
+			["Love You x1", "Rose x5", "Rose x1"],
+		);
+		assert.equal(delivered.reduce((s, g) => s + g.coins, 0), 205);
+	});
+});
+
+describe("normalizeGift — the v1 shape still degrades gracefully", () => {
+	it("reads giftDetails when gift is absent", () => {
+		const g = normalizeGift(rawLegacy());
+		assert.equal(g.giftName, "Galaxy");
 		assert.equal(g.coins, 1000);
 	});
 });
@@ -137,8 +184,8 @@ describe("normalizeGift — streak collapsing", () => {
 describe("normalizeGift — shape", () => {
 	it("reads gift details from the v2 nested location", () => {
 		const g = normalizeGift(rawOneShot());
-		assert.equal(g.giftName, "Galaxy");
-		assert.equal(g.giftId, 6246);
+		assert.equal(g.giftName, "Love You");
+		assert.equal(g.giftId, 6671);
 	});
 
 	it("coerces the string ids TikTok sends to numbers", () => {
@@ -156,7 +203,7 @@ describe("normalizeGift — shape", () => {
 	it("treats a zero repeatCount as one unit", () => {
 		const g = normalizeGift(rawOneShot({ repeatCount: 0 }));
 		assert.equal(g.count, 1);
-		assert.equal(g.coins, 1000);
+		assert.equal(g.coins, 199);
 	});
 
 	it("exposes no streak plumbing to consumers", () => {
