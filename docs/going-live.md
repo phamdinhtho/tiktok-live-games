@@ -64,6 +64,38 @@ http://localhost:3000/games/aquarium/index.html?id=tenban&layout=portrait&safe=1
 | `safe=1` | **Không hiện chữ bình luận.** Người xem vẫn có cá, chỉ là không hiện nội dung comment. Giữ nguyên cho buổi đầu — xem `docs/platform-risk.md` |
 | `bpm=128` | Cá nhún theo nhịp nhạc. 128 hợp với playlist bounce/house |
 
+### Vì sao phải tự điền tên
+
+Server này **không biết bạn là ai**. Không có đăng nhập TikTok, không có mật
+khẩu, không có token — ở đâu trong dự án cũng không có.
+
+Nó kết nối vào một phòng live **công khai**, đúng cách trình duyệt của một người
+xem bất kỳ làm. Mà TikTok có hàng triệu phòng đang live, nên phải có ai đó nói
+cho nó biết **phòng nào**. `id=` chính là chỗ đó.
+
+Đây cũng là lý do một server chạy được cho nhiều streamer cùng lúc: **tên
+TikTok chính là mã phòng**, và dữ liệu phòng này không bao giờ lọt sang phòng
+khác.
+
+### 💡 Và vì thế bạn kiểm tra được NGAY, không cần chờ tới lượt mình live
+
+Vì `id=` nhận **bất kỳ tên nào**, bạn có thể trỏ nó vào một streamer khác
+**đang live** và xem toàn bộ hệ thống chạy thật — bình luận, quà, người vào
+phòng — mà không cần bật sóng.
+
+```
+http://localhost:3000/debug.html
+```
+
+Nhập tên một streamer VN đang live, bấm Connect. Thấy sự kiện chạy là **đường
+ống đã thông**.
+
+Việc này đáng làm **trước** buổi live đầu tiên, vì nó tách hai rủi ro ra: kết
+nối TikTok có chạy không, và OBS có cấu hình đúng không. Gộp chung vào một buổi
+thì lúc hỏng sẽ không biết hỏng ở đâu.
+
+Đây cũng chính là cách thu dump để soạn danh sách chặn — không cần bạn phải live.
+
 ## Bước 3 — Những thứ đã cấu hình sẵn
 
 Không cần làm gì, nhưng nên biết là có, phòng khi cần chỉnh:
