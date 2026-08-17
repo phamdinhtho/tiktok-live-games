@@ -1,147 +1,172 @@
-# Going live — the whole path, for someone doing it the first time
+# Hướng dẫn lên sóng — dành cho người mới
 
-Checked 2026-08-17.
+Kiểm và cập nhật ngày 2026-08-17.
 
-## Before anything else: can you go live at all?
+## Trước tiên: bạn có được LIVE không?
 
-**TikTok requires 1,000 followers to use LIVE.** No exceptions on a normal
-account, and it applies to phone and PC alike. Below that threshold there is no
-"Go Live" button and no stream key, and none of the rest of this page can be
-done.
+**TikTok yêu cầu 1.000 followers mới dùng được LIVE.** Không có ngoại lệ với tài
+khoản thường, áp dụng cho cả điện thoại lẫn PC. Dưới ngưỡng đó thì **không có
+nút Go Live và không có stream key** — không làm được gì trong trang này cả.
 
-Check now, before installing anything: open TikTok, tap **+**. If **LIVE** is not
-among the options next to Camera and Upload, the account is not eligible yet.
+Kiểm ngay: mở TikTok, bấm **+**. Nếu không thấy **LIVE** bên cạnh Camera và
+Upload thì tài khoản chưa đủ điều kiện.
 
-Going live from a PC additionally needs an account in good standing and a
-**stream key**, which TikTok issues on the Go Live screen once eligible.
+Live từ PC còn cần tài khoản không bị hạn chế và một **stream key**, TikTok cấp ở
+màn hình Go Live.
 
-## Prerequisites checklist
+## Cần có sẵn
 
 | | |
-| --- | --- |
-| TikTok account with **1,000+ followers** | Hard requirement |
-| **OBS Studio** 30 or newer | <https://obsproject.com/download> — free |
-| **VLC** | Only for the music playlist source |
-| **Node.js 20+** | To run this server |
-| Music in `C:\stream-music\` | See `docs/music-starter.md` |
+|---|---|
+| TikTok **1.000+ followers** | Bắt buộc |
+| **OBS Studio** 30 trở lên | <https://obsproject.com/download> — miễn phí |
+| **VLC** | Chỉ để phát cả thư mục nhạc |
+| **Node.js 20+** | Để chạy server này |
+| Nhạc trong `C:\stream-music\` | Xem `docs/music-starter.md` |
 
-## Step 1 — Start the server
+---
+
+## Bước 1 — Chạy server
 
 ```bash
 cd tiktok-live-games
-npm install        # first time only
+npm install        # chỉ lần đầu
 npm start
 ```
 
-Leave that window open for the whole stream. Closing it kills the overlay.
+**Để cửa sổ đó mở suốt buổi live.** Đóng nó là overlay chết.
 
-To check it is alive, open <http://localhost:3000> in a browser. You should see
-the dashboard.
+Kiểm tra: mở <http://localhost:3000> trong trình duyệt, phải thấy dashboard.
 
-## Step 2 — Get your overlay URL
+## Bước 2 — Sửa tên TikTok trong OBS
 
-On the dashboard, paste your TikTok username — the part after `@`, no `@` — and
-press Generate. Or write it by hand:
+Cấu hình OBS đã được ghi sẵn. Bạn chỉ cần đổi **một chỗ duy nhất**.
+
+1. Mở OBS
+2. Trong khung **Sources**, bấm đúp vào **`Be ca`**
+3. Ở ô **URL**, tìm đoạn `id=DOI_TEN_TIKTOK_CUA_BAN`
+4. Thay `DOI_TEN_TIKTOK_CUA_BAN` bằng tên TikTok của bạn — **phần sau dấu `@`,
+   không gõ dấu `@`**
+5. **OK**
+
+URL sau khi sửa trông như thế này:
 
 ```
-http://localhost:3000/games/aquarium/index.html?id=YOURNAME&layout=portrait&safe=1&bpm=128
+http://localhost:3000/games/aquarium/index.html?id=tenban&layout=portrait&safe=1&bpm=128
 ```
 
-`safe=1` is deliberate for a first stream: viewers get their fish, but no comment
-text is drawn. See `docs/platform-risk.md` for why that matters until the
-wordlist has been built from real data.
+### Ý nghĩa từng tham số
 
-## Step 3 — OBS: the overlay
+| | |
+|---|---|
+| `id=` | Phòng live cần kết nối — tên TikTok của bạn |
+| `layout=portrait` | Khung dọc 1080×1920, đúng hình dạng điện thoại |
+| `safe=1` | **Không hiện chữ bình luận.** Người xem vẫn có cá, chỉ là không hiện nội dung comment. Giữ nguyên cho buổi đầu — xem `docs/platform-risk.md` |
+| `bpm=128` | Cá nhún theo nhịp nhạc. 128 hợp với playlist bounce/house |
 
-1. **Sources → + → Browser**, name it `Aquarium`.
-2. URL: paste the URL from step 2.
-3. Width and Height: match your canvas — see the orientation note below.
-4. **FPS: 30.**
-5. Custom CSS: clear the box completely and put in
-   `body { background-color: rgba(0,0,0,0); margin: 0; overflow: hidden; }`
-6. Untick **Shutdown source when not visible**.
-7. Untick **Refresh browser when scene becomes active**.
+## Bước 3 — Những thứ đã cấu hình sẵn
 
-Steps 6 and 7 matter: with them ticked, every scene switch wipes the pond and
-drops the TikTok connection.
+Không cần làm gì, nhưng nên biết là có, phòng khi cần chỉnh:
 
-Then **Settings → Advanced → Browser Source Hardware Acceleration: on.** Without
-it the overlay renders in software and stutters.
+**Video:** 1080×1920, 30 FPS, bitrate 3500 Kbps.
 
-## Step 4 — OBS: the music
+**Source `Be ca`** (Browser Source):
+- 1080×1920, 30 FPS
+- CSS nền trong suốt
+- ❌ *Shutdown source when not visible* — **tắt**
+- ❌ *Refresh browser when scene becomes active* — **tắt**
 
-1. **Sources → + → VLC Video Source**, name it `Music`.
-2. **Playlist → + → Add Folder →** `C:\stream-music\`
-3. Tick **Loop playlist** and **Shuffle playlist**.
-4. Drag the source to the bottom of the list — it has no picture.
-5. In the **Audio Mixer**, pull `Music` down to about **−18 dB**.
+> Hai ô này quan trọng. Nếu bật, **mỗi lần đổi scene là mất sạch cá và đứt kết
+> nối TikTok**.
 
-If VLC Video Source is missing from the source list, install VLC.
+**Source `Nhac`** (VLC Video Source):
+- Trỏ vào `C:\stream-music\`
+- Loop + Shuffle bật
+- Âm lượng −18 dB, nằm dưới giọng nói
 
-## Step 5 — OBS: connect to TikTok
+**Desktop Audio đang tắt tiếng** — để không phát nhầm âm thanh hệ thống lên sóng.
+Cần thì bật lại trong Audio Mixer.
 
-1. On TikTok (phone or web), go to **Go Live** and copy the **Server URL** and
-   **Stream Key**.
-2. In OBS: **Settings → Stream → Service: Custom…**
-3. Paste the Server URL into Server, and the Stream Key into Stream Key.
-4. **Settings → Output → Bitrate: 2500–4000 Kbps**.
-5. **Settings → Video → Base and Output resolution:** see below.
+### Nên bật thêm
 
-Treat the stream key like a password. Anyone with it can broadcast to your
-account.
+**Settings → Advanced → Browser Source Hardware Acceleration: bật.**
+Không bật thì overlay chạy bằng phần mềm và sẽ giật.
 
-## Orientation — read this before setting resolution
+## Bước 4 — Nối OBS với TikTok
 
-TikTok accepts both, but it is a phone-first platform. A landscape stream shows
-on a phone as a narrow strip across the middle with black above and below — for
-a scene whose whole purpose is stopping someone mid-scroll, that is the wrong
-shape. **Use portrait unless you have a reason not to.**
+1. Trên TikTok (điện thoại hoặc web), vào **Go Live**, copy **Server URL** và
+   **Stream Key**
+2. OBS: **Settings → Stream → Service: Custom…**
+3. Dán Server URL vào ô Server, Stream Key vào ô Stream Key
+4. **OK**
 
-Three settings have to agree, or you get black bars or a cropped scene:
+> ⚠️ **Coi stream key như mật khẩu.** Ai có nó cũng phát sóng lên kênh bạn được.
+> Đừng để lộ khi chia sẻ màn hình.
 
-| | OBS Base/Output | Browser source W×H | Overlay URL |
-| --- | --- | --- | --- |
-| **Portrait** — for TikTok | 1080 × 1920 | 1080 × 1920 | `&layout=portrait` |
-| **Landscape** — PC-style streams | 1920 × 1080 | 1920 × 1080 | *(default)* |
+## Bước 5 — Quay thử trước khi phát
 
-Portrait is not just a resize. The scene re-lays itself out: the water is taller
-and narrower, the throne band moves, the fish are scaled down so a leviathan does
-not span half the screen, and the cap drops from 120 to 90 because fewer fish fit
-side by side before it reads as soup.
+**Đừng bấm Start Streaming ngay.** Bấm **Start Recording**, quay 2 phút, rồi xem
+lại file.
 
-## Step 6 — Test before you go live
+Cần kiểm:
 
-With the server running and the overlay in OBS, use OBS's **Start Recording**
-rather than Start Streaming, and record two minutes. Watch it back:
+- **Có thấy bể cá không?** Nếu đen sì → CSS nền trong suốt bị sai
+- **Nhạc có nghe được không, có nhỏ hơn giọng nói không?**
+- **Có dải đỏ ở đầu màn hình không?** Đó là preflight báo trình duyệt của OBS
+  quá cũ → cập nhật OBS
+- **Cá có bơi không?** Nếu đứng im, server chưa chạy hoặc URL sai tên
 
-- Is the pond visible and not black? (Black = the transparent-background setup
-  in step 3 went wrong.)
-- Is the music audible but under your voice?
-- Is there a red banner across the top of the overlay? That is the preflight
-  check saying your OBS browser is too old — update OBS.
+Chạy được hết thì mới **Start Streaming**.
 
-Only then press **Start Streaming**.
+---
 
-## While you stream
+## Trong lúc live
 
-- The first fish appears when the first viewer does anything at all — entering
-  the room is enough.
-- The connection needs the streamer to be **actually live**. Connecting to an
-  offline room fails, and that is expected.
-- If the pond empties and stops filling, check the server window for
-  `reconnecting`.
+- Con cá đầu tiên xuất hiện khi có người xem **làm bất cứ việc gì** — chỉ cần
+  vào phòng là đã có cá
+- Kết nối chỉ hoạt động khi bạn **đang thực sự live**. Kết nối vào phòng offline
+  sẽ báo lỗi, đó là đúng
+- Nếu bể cạn dần và không có cá mới, xem cửa sổ server có chữ `reconnecting`
+  không
 
-## After your first stream
+## Sau buổi live đầu
 
-Record it, and build the real wordlist from what people actually typed:
+Thu lại dữ liệu để lần sau bỏ được `safe=1`:
 
 ```powershell
-$env:DUMP_EVENTS=1; npm start        # run it this way during the stream
+$env:DUMP_EVENTS=1; npm start        # chạy kiểu này TRONG lúc live
 ```
 
 ```bash
-node scripts/extract-comments.mjs fixtures/YOURNAME.jsonl --words
+node scripts/extract-comments.mjs fixtures/TENBAN.jsonl --words
 ```
 
-Then fill in `src/filter/blocklist.js` and drop `safe=1` on the next stream. See
-`docs/moderation.md`.
+Đọc danh sách từ, điền vào `src/filter/blocklist.js`, rồi buổi sau bỏ `safe=1`.
+Chi tiết ở `docs/moderation.md`.
+
+---
+
+## Đã kiểm thật trong OBS
+
+Ngày 2026-08-17, OBS Studio 32.2.1 trên máy này:
+
+| | |
+|---|---|
+| Chromium trong OBS | 127 — mới, không dính lỗi tương thích |
+| `ctx.roundRect` | Có sẵn, không cần bản vá |
+| Cảnh báo preflight | Không hiện — trình duyệt đủ điều kiện |
+| ES module | Chạy, canvas dựng được |
+| Khung | 1080×1920, khớp đúng, không viền đen |
+| FPS trong OBS | **30**, đúng mức đã đặt |
+| Socket.IO | Kết nối được |
+
+## Lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân |
+|---|---|
+| Overlay đen sì | CSS nền trong suốt bị xoá hoặc sai |
+| Overlay trắng / không có gì | Server chưa chạy — kiểm <http://localhost:3000> |
+| Có nền nhưng không có cá | Sai tên TikTok trong URL, hoặc bạn chưa live |
+| Viền đen trên dưới | Độ phân giải OBS không khớp `layout=portrait` |
+| Cá bơi nhưng giật | Chưa bật Browser Source Hardware Acceleration |
+| Mất cá mỗi lần đổi scene | *Shutdown source when not visible* đang bật |
