@@ -28,6 +28,36 @@ function pickAvatar(user) {
 import { checkText, cleanName } from "../filter/index.js";
 
 /**
+ * TikTok live emote shortcodes → the emoji they depict.
+ *
+ * Partial and taken from observed traffic, not from a spec. Extend it from a
+ * recording: `node scripts/extract-comments.mjs <dump> --words` surfaces any
+ * code still coming through as a bare word.
+ */
+const EMOTES = {
+	heart: "❤️",
+	laugh: "😄",
+	laughcry: "😂",
+	cry: "😢",
+	thumb: "👍",
+	clap: "👏",
+	rose: "🌹",
+	kiss: "😘",
+	wink: "😉",
+	angry: "😠",
+	surprised: "😮",
+	cool: "😎",
+	fire: "🔥",
+	star: "⭐",
+	party: "🎉",
+	cake: "🎂",
+	gift: "🎁",
+	smile: "🙂",
+	sad: "🙁",
+	love: "😍",
+};
+
+/**
  * Extract consistent user object from raw TikTok data.
  *
  * connector v2 nests the user under `raw.user`; v1 flattened it onto the root.
@@ -65,7 +95,29 @@ export function normalizeUser(raw) {
  * @returns {string}
  */
 export function chatText(raw) {
-	return String(raw?.content ?? raw?.comment ?? "").trim();
+	return decodeEmotes(String(raw?.content ?? raw?.comment ?? "").trim());
+}
+
+/**
+ * TikTok's built-in live emotes arrive as bracketed shortcodes inside the
+ * comment text, not as images. Rendering them verbatim puts literal
+ * "[heart][heart][heart]" in a speech bubble on someone's broadcast.
+ *
+ * Observed on a real Vietnamese stream: **39% of comments contained one**, and
+ * they dominated the word-frequency output used to build the blocklist —
+ * "heart" was the single most common "word" in the room by a wide margin.
+ *
+ * Unknown codes are left alone rather than stripped. The list below is a
+ * partial one taken from real traffic, creators can have their own stickers,
+ * and showing a bracketed word is not great but is better than silently
+ * deleting what someone said.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+export function decodeEmotes(text) {
+	if (!text.includes("[")) return text;
+	return text.replace(/\[([a-z]+)\]/gi, (whole, code) => EMOTES[code.toLowerCase()] ?? whole);
 }
 
 /**

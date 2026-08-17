@@ -229,6 +229,20 @@ describe("normalizeChat / normalizeLike / normalizeJoin", () => {
 		assert.equal(c.comment, "Hay Quá");
 	});
 
+	it("turns TikTok emote shortcodes into emoji", () => {
+		// 39% of comments on a real stream carried one; rendering them verbatim
+		// puts "[heart][heart]" in a speech bubble on someone's broadcast.
+		const c = normalizeChat({ user: rawUser(), content: "hay quá [heart][thumb]" });
+		assert.equal(c.comment, "hay quá ❤️👍");
+	});
+
+	it("leaves an unknown shortcode alone rather than deleting it", () => {
+		// Creators have their own stickers. A bracketed word is not great; a
+		// silently emptied comment is worse.
+		const c = normalizeChat({ user: rawUser(), content: "[heart][rosiekisskiss]" });
+		assert.equal(c.comment, "❤️[rosiekisskiss]");
+	});
+
 	it("drops a comment that fails the filter", () => {
 		assert.equal(normalizeChat({ user: rawUser(), content: "zalo 0912345678" }), null);
 	});

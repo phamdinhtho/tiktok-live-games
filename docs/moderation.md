@@ -136,6 +136,25 @@ The filter is the middle layer. Do not treat it as the whole defence.
    nicknames only, no comment text. Not built yet; it belongs with the first
    overlay that renders comments as a first-class element.
 
+## Emote shortcodes
+
+TikTok's built-in live emotes arrive as bracketed text inside the comment —
+`[heart]`, `[laughcry]`, `[thumb]` — not as images. **39% of comments on a
+recorded Vietnamese stream contained one.**
+
+`decodeEmotes()` maps the known ones to emoji before anything else sees the
+text, which matters twice over: rendering them verbatim puts literal
+`[heart][heart][heart]` in a speech bubble on someone's broadcast, and they also
+swamp the word-frequency output used to build this wordlist — `heart` was by far
+the most common "word" in that room.
+
+The map is partial and taken from observed traffic. Unknown codes are left
+alone rather than stripped: creators have their own stickers, and a bracketed
+word is not great but is better than silently deleting what someone said.
+
+To extend it, run `--words` over a dump and look for shortcode names sitting
+near the top.
+
 ## What the first real recordings showed
 
 Two live streams, 2026-08-17, about three minutes total: **56 comments, 0
