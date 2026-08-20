@@ -202,6 +202,27 @@ export const CONFIG = {
 			"👑 Tặng quà cá to lên, to nhất được đội vương miện",
 		],
 	},
+
+	/**
+	 * Picking a newly arrived fish out of the crowd.
+	 *
+	 * A fish drops in with a splash already, which is invisible among ninety
+	 * others. The arrival is the one moment a viewer is actively looking for
+	 * themselves, so it is the moment worth spending emphasis on.
+	 */
+	welcome: {
+		/** How long the highlight lasts. Long enough to find, short enough to leave. */
+		ms: 4500,
+		/**
+		 * At most this many highlighted at once.
+		 *
+		 * A busy room admits people faster than anyone can look, and lighting up
+		 * forty fish at once is the same as lighting up none. When the cap is
+		 * reached the oldest highlight yields: whoever just walked in is the one
+		 * scanning the tank for themselves right now.
+		 */
+		max: 4,
+	},
 };
 
 /**

@@ -188,6 +188,58 @@ export class AquariumRenderer {
 		}
 	}
 
+	/**
+	 * Hold the number of simultaneous arrival highlights down to the cap.
+	 *
+	 * Recomputed from `this.fish` rather than tracked in its own list: a list
+	 * would be one more collection to prune when a fish despawns, and at
+	 * ninety fish the scan costs nothing.
+	 *
+	 * @param {number} now - performance.now()
+	 */
+	_capWelcomes(now) {
+		const max = this.cfg.welcome?.max ?? 4;
+		const lit = [];
+		for (const f of this.fish.values()) if (f.welcomeUntil > now) lit.push(f);
+		if (lit.length <= max) return;
+
+		// Oldest highlight yields to the newest arrival.
+		lit.sort((a, b) => a.welcomeUntil - b.welcomeUntil);
+		for (let i = 0; i < lit.length - max; i++) lit[i].welcomeUntil = 0;
+	}
+
+	/**
+	 * Two rings expanding out of a fish that has just arrived.
+	 *
+	 * Rings rather than a brighter body: the tiers already own colour and
+	 * size, so anything that changed those would read as a promotion.
+	 *
+	 * @param {Object} f
+	 * @param {number} scale
+	 * @param {number} t - rAF timestamp
+	 */
+	_drawWelcome(f, scale, t) {
+		const ms = this.cfg.welcome?.ms ?? 0;
+		if (!ms) return;
+		const { ctx } = this;
+		// 0 at the moment of arrival, 1 as the highlight ends.
+		const age = clamp(1 - (f.welcomeUntil - t) / ms, 0, 1);
+
+		ctx.save();
+		ctx.strokeStyle = "#ffe58a";
+		// Two rings half a period apart, so it pulses as a beacon rather than
+		// blinking once and stopping.
+		for (const phase of [0, 0.5]) {
+			const p = ((age * 2.4) + phase) % 1;
+			ctx.globalAlpha = (1 - p) * (1 - age) * 0.85;
+			ctx.lineWidth = 3 * scale;
+			ctx.beginPath();
+			ctx.arc(0, 0, (24 + p * 56) * scale, 0, TWO_PI);
+			ctx.stroke();
+		}
+		ctx.restore();
+	}
+
 	_spawn(data) {
 		if (this.fish.has(data.id)) return;
 		this.fish.set(data.id, {
@@ -207,8 +259,12 @@ export class AquariumRenderer {
 			bubbleUntil: 0,
 			activeUntil: performance.now() + 8000,
 			glowUntil: data.returning ? performance.now() + 2500 : 0,
+			// The arrival highlight. Capped right after, so a flood of joins cannot
+			// light up the whole tank.
+			welcomeUntil: performance.now() + (this.cfg.welcome?.ms ?? 0),
 			image: this._avatar(data.avatar),
 		});
+		this._capWelcomes(performance.now());
 	}
 
 	_relabel(c) {
@@ -911,6 +967,8 @@ export class AquariumRenderer {
 			ctx.globalAlpha = 1;
 		}
 
+		if (f.welcomeUntil > t) this._drawWelcome(f, scale, t);
+
 		const sprite = this._bodySprites.get(f.tier);
 		ctx.save();
 		// Nose down while falling, steepening with speed. A fish drifting in
@@ -1338,7 +1396,10 @@ export class AquariumRenderer {
 		// Derived from the ladder rather than a hardcoded list of names, which
 		// silently left `leviathan` out when that tier was added and faded the
 		// most valuable fish in the pond.
-		const prominent = f.crowned || this._tierRank(f) >= 2;
+		// A just-arrived fry must keep its name whatever its tier: the name is
+		// the only thing a viewer can actually recognise themselves by.
+		const welcoming = f.welcomeUntil > t;
+		const prominent = f.crowned || welcoming || this._tierRank(f) >= 2;
 
 		if (!active && !prominent && f.tier === "fry") return;
 		const alpha = active || prominent ? 1 : 0.45;
@@ -1368,10 +1429,16 @@ export class AquariumRenderer {
 		}
 		const w = f.nameWidth;
 
-		ctx.fillStyle = "rgba(6,20,30,0.62)";
+		// Gold among forty grey plates is what makes one findable at a glance.
+		ctx.fillStyle = welcoming ? "rgba(104,68,8,0.88)" : "rgba(6,20,30,0.62)";
 		ctx.beginPath();
 		ctx.roundRect(-w / 2, y - 11, w, 22, 11);
 		ctx.fill();
+		if (welcoming) {
+			ctx.strokeStyle = "#ffe58a";
+			ctx.lineWidth = 2;
+			ctx.stroke();
+		}
 
 		ctx.fillStyle = "#ffffff";
 		ctx.fillText(f.name, 0, y + 1, 186);
