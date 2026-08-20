@@ -176,6 +176,32 @@ export const CONFIG = {
 	 * are never counted against maxFish.
 	 */
 	ambientFish: 8,
+
+	/**
+	 * A rotating line of text telling viewers what they are looking at.
+	 *
+	 * The whole appeal of this scene is the moment a viewer realises one of
+	 * those fish is them, and nothing on screen said so. The first real
+	 * stream drew 41 viewers, 0 comments and about a minute of watch time:
+	 * people saw a fish tank, not themselves in it.
+	 *
+	 * Written the way someone would say it out loud. Edit freely: they are
+	 * plain strings, and the renderer shrinks the font to fit the tank.
+	 */
+	hints: {
+		enabled: true,
+		/** How long one line stays fully readable. */
+		holdMs: 8000,
+		/** Blank gap between lines, so it reads as a pause not a flicker. */
+		gapMs: 2000,
+		/** Fade at each edge of the hold. */
+		fadeMs: 700,
+		lines: [
+			"🐟 Cá trong bể là người đang xem — bạn cũng có một con",
+			"💬 Gõ chữ đi, cá của bạn nói theo",
+			"👑 Tặng quà cá to lên, to nhất được đội vương miện",
+		],
+	},
 };
 
 /**
@@ -244,4 +270,38 @@ export function tierForCoins(coins, cfg = CONFIG) {
 export function effectForCoins(coins, cfg = CONFIG) {
 	const list = cfg.giftEffects;
 	return list.find((e) => coins >= e.minCoins) ?? list[list.length - 1];
+}
+
+
+/**
+ * Which hint line is showing, and how opaque, at a given moment.
+ *
+ * Pure so the timing can be tested without a canvas: the renderer draws
+ * whatever this returns and decides nothing itself.
+ *
+ * @param {number} elapsedMs - Milliseconds since the scene started
+ * @param {typeof CONFIG} [cfg]
+ * @returns {{text: string, alpha: number} | null} null while in the gap
+ */
+export function hintAt(elapsedMs, cfg = CONFIG) {
+	const h = cfg.hints;
+	if (!h?.enabled || !h.lines?.length) return null;
+	// Not `!(elapsedMs >= 0)`: `null >= 0` is true in JavaScript, so that form
+	// waves through null and numeric strings while looking like a range check.
+	if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return null;
+
+	const cycle = h.holdMs + h.gapMs;
+	const inCycle = elapsedMs % cycle;
+	if (inCycle >= h.holdMs) return null;
+
+	const text = h.lines[Math.floor(elapsedMs / cycle) % h.lines.length];
+
+	// A fade may never eat more than half the hold, or a short holdMs would
+	// leave the line never reaching full opacity at all.
+	const fade = Math.min(h.fadeMs, h.holdMs / 2);
+	let alpha = 1;
+	if (inCycle < fade) alpha = inCycle / fade;
+	else if (inCycle > h.holdMs - fade) alpha = (h.holdMs - inCycle) / fade;
+
+	return { text, alpha: Math.max(0, Math.min(1, alpha)) };
 }

@@ -37,6 +37,12 @@ const background = params.get("bg") ?? CONFIG.background;
  * of holding a scroller's attention, and the half with no copyright exposure.
  */
 const bpm = params.get("bpm") ?? CONFIG.bpm;
+/**
+ * ?hints=0 hides the rotating explainer line. On by default: without it a
+ * new viewer has no way to learn that one of those fish is them, which is
+ * the entire point of the scene.
+ */
+if (params.get("hints") === "0") cfg.hints = { ...cfg.hints, enabled: false };
 
 // Engine and renderer must share one config — the engine spawns fish inside
 // `water`, and the renderer draws that same water.

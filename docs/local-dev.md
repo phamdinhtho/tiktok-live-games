@@ -105,6 +105,7 @@ http://localhost:3000/games/aquarium/index.html?id=<username>
 | `?id=` | Room to join. Any string in mock mode. |
 | `&debug=1` | FPS, population, cap and per-tier counts in the corner |
 | `&safe=1` | Nicknames only — no comment bubbles |
+| `&hints=0` | Hide the rotating explainer line. **On by default** — without it a new viewer has no way to learn that one of those fish is them, which is the whole point of the scene |
 | `&bg=none` | **Default.** Fully transparent — fish over whatever OBS has underneath |
 | `&bg=water` | Translucent blue wash. Reads as water, video still visible through it |
 | `&bg=tank` | Opaque tank with gravel, plants and glass vignette. A full-screen scene |

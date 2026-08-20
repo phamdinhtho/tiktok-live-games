@@ -9,7 +9,7 @@
  * @module games/aquarium/aquarium-render
  */
 
-import { CONFIG, tierForCoins } from "./config.js";
+import { CONFIG, hintAt, tierForCoins } from "./config.js";
 
 /**
  * The frame every motion constant in this file is written against. Real
@@ -125,6 +125,10 @@ export class AquariumRenderer {
 		this.fish = new Map();
 		/** @type {Object[]} transient visual effects */
 		this.fx = [];
+		/** Hint text measured once per string: measureText is a layout call. */
+		this._hintMetrics = new Map();
+		/** rAF stamp of the first frame, so hints cycle from scene start. */
+		this._startedAt = 0;
 		/** @type {Map<string, HTMLImageElement|null>} url → image, null while failed */
 		this.avatars = new Map();
 		/** Ambient fish, not backed by any viewer and never capped. */
@@ -474,6 +478,7 @@ export class AquariumRenderer {
 		 */
 		const k = Math.min(4, (t - (this._lastT ?? t - FRAME_MS)) / FRAME_MS) || 1;
 		this._lastT = t;
+		if (!this._startedAt) this._startedAt = t;
 
 		// Sharp attack, quick decay — the shape of a drum hit. A sine would
 		// give a slow swell that reads as drifting rather than as a beat.
@@ -584,6 +589,58 @@ export class AquariumRenderer {
 		this.fx = this.fx.filter((e) => t - e.born < e.ms);
 	}
 
+	/**
+	 * The line telling viewers that the fish are them.
+	 *
+	 * Sits between the water surface and the throne, the one horizontal band
+	 * no fish occupies: commoners are held below the lower throne edge, and
+	 * the king patrols inside it.
+	 *
+	 * @param {number} t - rAF timestamp
+	 */
+	_drawHint(t) {
+		const hint = hintAt(t - this._startedAt, this.cfg);
+		if (!hint) return;
+
+		const { ctx } = this;
+		const w = this.cfg.water;
+		const maxWidth = (w.right - w.left) * 0.92;
+
+		let m = this._hintMetrics.get(hint.text);
+		if (!m) {
+			// Shrunk to fit once, then remembered. These lines are edited by hand
+			// in config.js, so one that is too long must not run off the tank.
+			let size = 30;
+			let width = 0;
+			while (size > 15) {
+				ctx.font = `600 ${size}px system-ui, sans-serif`;
+				width = ctx.measureText(hint.text).width;
+				if (width <= maxWidth) break;
+				size -= 1;
+			}
+			m = { font: `600 ${size}px system-ui, sans-serif`, width, size };
+			this._hintMetrics.set(hint.text, m);
+		}
+
+		const cx = (w.left + w.right) / 2;
+		const cy = (w.top + this.cfg.throne.top) / 2;
+		const boxH = m.size + 24;
+		const boxW = m.width + 48;
+
+		ctx.save();
+		ctx.globalAlpha = hint.alpha;
+		ctx.fillStyle = "rgba(4, 22, 38, 0.58)";
+		ctx.beginPath();
+		ctx.roundRect(cx - boxW / 2, cy - boxH / 2, boxW, boxH, boxH / 2);
+		ctx.fill();
+		ctx.fillStyle = "#eaf7ff";
+		ctx.font = m.font;
+		ctx.textAlign = "center";
+		ctx.textBaseline = "middle";
+		ctx.fillText(hint.text, cx, cy);
+		ctx.restore();
+	}
+
 	_draw(t) {
 		const { ctx } = this;
 		ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -596,6 +653,8 @@ export class AquariumRenderer {
 		for (const f of this._drawOrder()) this._drawFish(f, t);
 
 		for (const e of this.fx) this._drawEffect(e, t);
+
+		this._drawHint(t);
 	}
 
 	/**
