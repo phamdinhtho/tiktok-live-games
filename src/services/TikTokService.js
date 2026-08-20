@@ -44,6 +44,20 @@ const DUMPED_EVENTS = [
 	WebcastEvent.SOCIAL,
 ];
 
+/*
+ * Retry policy for a connect that failed because nobody is live yet. A flat
+ * 15s — the helper still applies its ±30% jitter — for thirty minutes.
+ *
+ * Deliberately not the reconnect backoff. That one doubles and gives up
+ * after five tries inside a minute, which is the right shape for a flaky
+ * link and the wrong shape for waiting on a human to press Go Live.
+ */
+const AWAIT_STREAM_POLICY = {
+	maxRetries: 120,
+	baseDelayMs: 15_000,
+	maxDelayMs: 15_000,
+};
+
 /**
  * Turn whatever the connector throws or emits into a readable line.
  *
@@ -320,6 +334,19 @@ class TikTokService {
 				error.message,
 			);
 			this.connections.delete(username);
+			/*
+			 * A first connect that fails is usually not a failure at all. OBS and
+			 * TikTok LIVE Studio load the overlay when the scene is built, which can
+			 * be minutes before the streamer presses Go Live — so TikTok answers
+			 * "user isn't online" and, with no retry, the source sits dead for the
+			 * whole broadcast. The tank stays empty and nothing on screen says why.
+			 *
+			 * Observed on a real first stream, 2026-08-18. The room was reachable
+			 * the entire time; the only cure was a manual join from outside.
+			 */
+			if (this.getClientCount(username) > 0) {
+				this._scheduleReconnect(username, io, { awaitingStream: true });
+			}
 			return false;
 		}
 	}
@@ -332,15 +359,18 @@ class TikTokService {
 	 * @param {import('socket.io').Server} io
 	 * @private
 	 */
-	async _scheduleReconnect(username, io) {
+	async _scheduleReconnect(username, io, opts = {}) {
 		// Guard against overlapping reconnect loops
 		const state = this.reconnectState.get(username);
 		if (state?.attempting) return;
 
+		const policy = opts.awaitingStream ? AWAIT_STREAM_POLICY : {};
+		const what = opts.awaitingStream ? "Waiting for stream" : "Reconnect";
+
 		let attempt = 0;
 		this.reconnectState.set(username, { attempting: true, attempt });
 
-		while (shouldRetry(attempt)) {
+		while (shouldRetry(attempt, policy)) {
 			// Bail if no clients remain (nobody watching → no point reconnecting)
 			if (this.getClientCount(username) === 0) {
 				console.log(
@@ -352,14 +382,22 @@ class TikTokService {
 			// Bail if connection was re-established elsewhere
 			if (this.connections.has(username)) {
 				console.log(
-					`[TikTokService] Reconnect aborted for ${username}: already connected`,
+					`[TikTokService] ${what} aborted for ${username}: already connected`,
 				);
 				break;
 			}
 
-			const delay = getDelay(attempt);
+			// disconnect() cancels by deleting this state, but nothing read it after
+			// the first guard — so a cancelled loop kept retrying. Harmless across
+			// five attempts, not harmless across thirty minutes.
+			if (!this.reconnectState.has(username)) {
+				console.log(`[TikTokService] ${what} cancelled for ${username}`);
+				return;
+			}
+
+			const delay = getDelay(attempt, policy);
 			console.log(
-				`[TikTokService] Reconnect attempt ${attempt + 1} for ${username} in ${delay}ms`,
+				`[TikTokService] ${what}: attempt ${attempt + 1} for ${username} in ${delay}ms`,
 			);
 			io.to(username).emit("tiktok_reconnecting", {
 				attempt: attempt + 1,
@@ -369,10 +407,25 @@ class TikTokService {
 
 			await sleep(delay);
 
+			// Re-checked after the wait, not only before it. At a fifteen-second
+			// interval the last viewer can easily leave mid-sleep, and connecting
+			// for nobody spends a TikTok request and opens a session the idle
+			// sweep then has to close.
+			if (this.getClientCount(username) === 0) {
+				console.log(
+					`[TikTokService] ${what} aborted for ${username}: 0 clients`,
+				);
+				break;
+			}
+			if (!this.reconnectState.has(username)) {
+				console.log(`[TikTokService] ${what} cancelled for ${username}`);
+				return;
+			}
+
 			const ok = await this.connect(username, io);
 			if (ok) {
 				console.log(
-					`[TikTokService] Reconnected to ${username} on attempt ${attempt + 1}`,
+					`[TikTokService] ${what} succeeded for ${username} on attempt ${attempt + 1}`,
 				);
 				this.reconnectState.delete(username);
 				return;
@@ -382,13 +435,20 @@ class TikTokService {
 			this.reconnectState.set(username, { attempting: true, attempt });
 		}
 
-		console.error(
-			`[TikTokService] Reconnect failed for ${username} after ${attempt} attempts`,
-		);
-		io.to(username).emit("tiktok_error", {
-			message: `Reconnect failed after ${attempt} attempts. Streamer may have ended the live.`,
-			timestamp: Date.now(),
-		});
+		// Leaving the loop is not always a failure. Nobody watching any more, or
+		// someone else having connected first, are ordinary outcomes — only a
+		// genuine exhaustion of the retries earns an error on the broadcast.
+		if (!shouldRetry(attempt, policy)) {
+			console.error(
+				`[TikTokService] ${what} gave up for ${username} after ${attempt} attempts`,
+			);
+			io.to(username).emit("tiktok_error", {
+				message: opts.awaitingStream
+					? `Gave up waiting for ${username} to go live after ${attempt} checks.`
+					: `Reconnect failed after ${attempt} attempts. Streamer may have ended the live.`,
+				timestamp: Date.now(),
+			});
+		}
 		this.reconnectState.delete(username);
 	}
 

@@ -83,6 +83,8 @@ maintenance of code someone else already got right.
 | `MockSource` branch at connection creation | Offline development; one line, no downstream branching |
 | `roomClients` deletes its key at zero (approved 2026-08-16) | The Map grew by one entry per username, forever |
 | `getConnection()` added | Needed by the dev-only `/api/mock/fire` endpoint |
+| A failed *first* connect now retries while clients remain (2026-08-18) | The overlay is loaded before the streamer goes live, so the first attempt answers "user isn't online" and nothing retried it — the tank stayed empty for the whole broadcast. Cost a real first stream |
+| `_scheduleReconnect` re-checks clients *after* its sleep, and only reports giving up on genuine exhaustion (2026-08-18) | Fallout of the above: at a 15s interval the last viewer leaves mid-sleep, so it connected for an empty room; and an abort printed "gave up after 0 attempts" |
 
 Keep further edits minimal and local, and add a row here for each one — an
 upstream merge is manual, and this table is the merge checklist.
