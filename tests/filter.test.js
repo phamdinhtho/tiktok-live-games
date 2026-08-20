@@ -391,3 +391,43 @@ describe("cleanName", () => {
 		}
 	});
 });
+
+
+describe("a name or comment that draws as nothing", () => {
+	// U+FE0F VARIATION SELECTOR-16 is category Mn, so INVISIBLE does not catch
+	// it. Seen in the wild on a real stream: the viewer existed, the name plate
+	// was blank, and once arrivals were highlighted it was a gold plate around
+	// nothing — which reads as a broken overlay, not as an odd nickname.
+	const VS = String.fromCharCode(0xfe0f);
+	const ZWJ = String.fromCharCode(0x200d);
+	const NBSP = String.fromCharCode(0x00a0);
+
+	it("replaces a nickname made only of marks", () => {
+		assert.equal(cleanName(VS), "Khách");
+		assert.equal(cleanName(ZWJ + VS), "Khách");
+		assert.equal(cleanName(NBSP), "Khách");
+	});
+
+	it("rejects a comment made only of marks", () => {
+		assert.equal(checkText(VS).reason, "empty");
+		assert.equal(checkText(ZWJ + VS).reason, "empty");
+	});
+
+	/*
+	 * The reason marks are not simply stripped everywhere. A decomposed
+	 * Vietnamese name is base letters plus combining marks, so removing marks
+	 * would quietly rename people rather than protect anyone.
+	 */
+	it("keeps a name whose accents are decomposed", () => {
+		const decomposed = "Bu" + String.fromCharCode(0x0300) + "i";
+		assert.equal(cleanName(decomposed), decomposed);
+	});
+
+	it("keeps a name that is only an emoji, which does draw", () => {
+		assert.equal(cleanName("🐟"), "🐟");
+	});
+
+	it("keeps a real name that merely ends in a variation selector", () => {
+		assert.equal(cleanName("Ngọc" + VS), "Ngọc" + VS);
+	});
+});

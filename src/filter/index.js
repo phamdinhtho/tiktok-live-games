@@ -20,7 +20,7 @@ import {
 	MAX_COMMENT_LENGTH,
 	MAX_NAME_LENGTH,
 } from "./blocklist.js";
-import { normalize, stripInvisible } from "./vietnamese.js";
+import { normalize, hasRenderableGlyph, stripInvisible } from "./vietnamese.js";
 
 /** Word lookups are O(1); the list is walked once per comment otherwise. */
 const exactSet = new Set(BLOCKLIST.exact);
@@ -53,7 +53,9 @@ export function checkText(raw, opts = {}) {
 	if (typeof raw !== "string") return reject("not_text");
 
 	const visible = stripInvisible(raw);
-	if (!visible) return reject("empty");
+	// Also empty in the only sense that matters: a comment of nothing but
+	// combining marks passes every check and then renders as a blank bubble.
+	if (!visible || !hasRenderableGlyph(visible)) return reject("empty");
 	if (visible.length > (opts.maxLength ?? MAX_COMMENT_LENGTH)) return reject("too_long");
 
 	// Patterns run against the raw text: normalization folds digits into
@@ -108,7 +110,10 @@ export function checkText(raw, opts = {}) {
  */
 export function cleanName(raw) {
 	const visible = stripInvisible(raw);
-	if (!visible) return FALLBACK_NAME;
+	// A nickname of only combining marks survives stripInvisible and then
+	// draws as nothing, which reads as a broken overlay rather than a viewer
+	// with an odd name.
+	if (!hasRenderableGlyph(visible)) return FALLBACK_NAME;
 
 	// Truncate before checking. A 300-character name is a layout problem, not a
 	// moderation one, and rejecting it outright would hide the viewer entirely.

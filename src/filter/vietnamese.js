@@ -168,3 +168,31 @@ export function stripInvisible(input) {
 		.replace(INVISIBLE, "")
 		.trim();
 }
+
+/**
+ * Anything that is not a mark, a space, or invisible. One match is enough.
+ *
+ * Note what is NOT added to INVISIBLE above: combining marks. stripInvisible
+ * runs over nicknames, and a decomposed Vietnamese name is base letters plus
+ * marks, so stripping marks there would quietly rename people.
+ */
+const RENDERABLE = /[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Zs}\p{Mn}\p{Me}\s]/u;
+
+/**
+ * Whether a string contains at least one character that actually draws.
+ *
+ * A nickname made only of combining marks passes every length and content
+ * check and then renders as an empty name plate. U+FE0F alone is the one seen
+ * in the wild: it is a VARIATION SELECTOR, category Mn, so INVISIBLE does not
+ * catch it and nothing downstream noticed until an arrival highlight put a
+ * gold plate around the nothing.
+ *
+ * Marks are only rejected when there is nothing else in the string, so a
+ * decomposed name keeps its accents.
+ *
+ * @param {unknown} input
+ * @returns {boolean}
+ */
+export function hasRenderableGlyph(input) {
+	return RENDERABLE.test(String(input ?? ""));
+}
