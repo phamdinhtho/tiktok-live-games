@@ -109,7 +109,7 @@ profanity list is meant to be built from a real recording, not invented. See
 
 ## Documentation
 
-Start with [CLAUDE.md](CLAUDE.md) for the tier map and rules.
+Start with [AGENTS.md](AGENTS.md) for the tier map and rules.
 
 | File | What it answers |
 | --- | --- |
