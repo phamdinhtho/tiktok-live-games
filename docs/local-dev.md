@@ -149,6 +149,7 @@ Portrait only: set the OBS Browser Source to **1080 × 1920**.
 | `&hints=0` | Hide the rotating explainer line |
 | `&safe=1` | Names only — no chat bubbles, no prayer text |
 | `&debug=1` | FPS and counts in the corner, and `window.__temple` in the console |
+| `&demo=1` | A **pretend crowd**, generated in the page (a heart, comment, join, share or gift about every 1.3 s, from 20 made-up names). Needs no `?id=` and no server; with one, it mixes in with real viewers. **Off by default, and for trying the scene only** — the hint line tells viewers each devotee is someone watching, which fake ones are not |
 
 **Control panel.** `http://localhost:3000/games/temple/control.html` is a test bench:
 the real overlay on the left, buttons on the right (incense, prayer, wooden fish,

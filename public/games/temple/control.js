@@ -15,38 +15,13 @@
  * @module games/temple/control
  */
 
-import { detectIntent } from "./rituals.js";
+import { GIFT_PRESETS, nextAction, toEvent, viewerOf } from "./crowd-sim.js";
 
 const $ = (id) => document.getElementById(id);
 const frame = $("stage");
 
-const GIFT_PRESETS = {
-	lotus: { name: "Hoa hồng", coins: 3 },
-	lamp: { name: "Đèn lưu ly", coins: 10 },
-	fruit: { name: "Mâm ngũ quả", coins: 30 },
-	grand: { name: "Kim Long", coins: 199 },
-};
-
-const POOL = [
-	"Minh Anh", "Tuấn Kiệt", "Bảo Ngọc", "Hoàng Long", "Thu Hà", "Đức Duy", "Phương Linh",
-	"Gia Bảo", "Khánh Vy", "Trọng Nhân", "🌸 Hương 🌸", "Bé Na", "Mai Chi", "Quốc Việt",
-	"Ngọc Trâm", "Thanh Tùng", "Lan Anh", "Hải Đăng", "Kim Ngân", "Văn Hậu",
-];
-
-const AUTO_COMMENTS = [
-	"hay quá", "chào cả nhà", "ủng hộ nhé", "thắp hương", "xin xăm", "cầu bình an cho cả nhà",
-	"nam mô a di đà phật", "thỉnh chuông", "gõ mõ", "chúc mọi người bình an", "dâng hương",
-];
-
-/** @param {string} s */
-const slug = (s) =>
-	s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, "") || "khach";
-
 /** A stable numeric id for the raw payload, from the name. */
 const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1_000_000, 7);
-
-/** @param {string} name */
-const viewerOf = (name) => ({ uniqueId: `ctl_${slug(name)}`, nickname: name.trim() || "Khách", profilePictureUrl: "" });
 
 /** The same viewer as upstream would send them. */
 const rawUser = (v) => ({
@@ -145,28 +120,7 @@ function sendDirect(kind, v, data) {
 		ent.nextFortuneAt = 0;
 	}
 
-	const base = { user: v, timestamp: Date.now() };
-	switch (kind) {
-		case "chat":
-			return t.fire({ ...base, type: "chat", comment: data.comment });
-		case "like":
-			return t.fire({ ...base, type: "like", likeCount: data.count, totalLikeCount: 1000 });
-		case "share":
-			return t.fire({ ...base, type: "share" });
-		case "join":
-			return t.fire({ ...base, type: "join" });
-		case "gift":
-			return t.fire({
-				...base,
-				type: "gift",
-				giftId: 1,
-				giftName: data.name,
-				count: 1,
-				unitCoins: data.coins,
-				coins: data.coins,
-				tier: data.coins >= 100 ? "large" : data.coins >= 10 ? "medium" : "small",
-			});
-	}
+	return t.fire(toEvent(kind, v, data));
 }
 
 /** Raw upstream shapes (connector v2), so the normalizer and filter do their work. */
@@ -413,19 +367,9 @@ async function loadSaved() {
 
 let timer = null;
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
-
 function crowdTick() {
-	const v = viewerOf(pick(POOL));
-	const r = Math.random();
-	if (r < 0.4) send("like", v, { count: 1 + Math.floor(Math.random() * 10) });
-	else if (r < 0.75) send("chat", v, { comment: pick(AUTO_COMMENTS) });
-	else if (r < 0.88) send("join", v);
-	else if (r < 0.95) send("share", v);
-	else {
-		const g = pick([GIFT_PRESETS.lotus, GIFT_PRESETS.lamp, GIFT_PRESETS.fruit]);
-		send("gift", v, g);
-	}
+	const { kind, viewer, data } = nextAction();
+	send(kind, viewer, data);
 }
 
 $("auto").addEventListener("click", (e) => {

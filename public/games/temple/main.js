@@ -7,6 +7,7 @@
  *   ?id=<username>   the TikTok room (read by TikTokBridge)
  *   ?bg=none         no sanctuary artwork: devotees and effects over your video
  *   ?audio=1         bell, wooden fish and chime. Off by default — see audio.js
+ *   ?demo=1          a pretend crowd of viewers, generated in the page. Off by default
  *
  * A control panel can override all of the above for a room, live, without
  * touching the URL: see `applySettings` and docs/contract.md (`overlay_settings`).
@@ -25,6 +26,7 @@
 
 import { TempleAudio } from "./audio.js";
 import { buildConfig } from "./config.js";
+import { startCrowd } from "./crowd-sim.js";
 import { TempleEngine } from "./temple-engine.js";
 import { TempleRenderer } from "./temple-render.js";
 
@@ -161,6 +163,14 @@ TikTokBridge.on("reconnecting", (d) => console.warn(`[temple] reconnecting, atte
 // A hall that goes quiet must still drain, and incense must still burn down, so
 // sweep on a timer rather than only when an event arrives.
 setInterval(() => run(engine.sweep()), cfg.sweepIntervalMs);
+
+// `?demo=1`: a pretend crowd, in this page, for trying the scene with nobody
+// watching. Off unless asked for; it needs no `?id=`, and with one it simply
+// mixes in with real viewers. Never part of a normal URL.
+if (params.get("demo") === "1") {
+	startCrowd((event) => run(engine.apply(event)));
+	console.warn("[temple] demo crowd is ON: these viewers are not real");
+}
 
 if (debug) {
 	// Exposed only under ?debug=1 — lets the scene be driven from a console,
