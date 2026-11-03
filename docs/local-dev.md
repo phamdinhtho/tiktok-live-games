@@ -130,6 +130,57 @@ Persisted tiers live in `data/<room>.json`. To start from an empty pond, delete
 the file. It contains real viewers' ids, names and avatar URLs, so it is
 gitignored — see `docs/state.md`.
 
+## The temple overlay (Chùa Linh Ứng Online)
+
+```
+http://localhost:3000/games/temple/index.html?id=<username>
+```
+
+Portrait only: set the OBS Browser Source to **1080 × 1920**.
+
+| Parameter | Effect |
+| --- | --- |
+| `?id=` | Room to join. Any string in mock mode. |
+| `&bg=none` | No sanctuary artwork: devotees and effects over your own video. Default is the artwork |
+| `&audio=1` | Bell, wooden fish and chime, synthesised in the page. **Off by default.** In OBS tick "Control audio via OBS" to put it on a fader. In a normal tab, click the page once |
+| `&vol=0.6` | Master volume for `audio=1`, 0–1 |
+| `&hall=crowd` | Jostling hall: **76 places instead of 46**, off the grid and overlapping, and everyone who lights incense walks up at once, side by side. Default `orderly` (neat rows, one ritual at a time, the rest queue). Switchable live from the control panel |
+| `&hud=0` | Hide the status bars (leaderboard, totals, notice and guide cards) |
+| `&hints=0` | Hide the rotating explainer line |
+| `&safe=1` | Names only — no chat bubbles, no prayer text |
+| `&debug=1` | FPS and counts in the corner, and `window.__temple` in the console |
+
+**Control panel.** `http://localhost:3000/games/temple/control.html` is a test bench:
+the real overlay on the left, buttons on the right (incense, prayer, wooden fish,
+bell, fortune, gifts, grand ceremony, free comment, an auto crowd, volume). It has
+two delivery modes: *direct* (straight into the scene, clears the per-viewer
+cooldown) and *via server* (`POST /api/mock/fire` with raw v2 payloads, so the
+normalizer and comment filter run; needs `npm run dev:mock`). Never add it to OBS.
+
+**Applying settings to the real overlay.** The iframe on the left is only a
+preview. Type the room (the TikTok username, no `@`), set the options, and press
+**Lưu và áp dụng**: every overlay already open for that room — OBS, another tab —
+changes at once, no reload. The server keeps the choice per room **in memory**,
+so after a restart overlays fall back to their URL parameters. **Xóa đã lưu**
+returns a room to its URL. A saved key overrides the URL; a key that was never
+saved leaves the URL in charge. The route has no authentication: see
+`docs/contract.md`.
+
+To try a ritual by hand instead, open the overlay with `&debug=1` and paste into
+the console:
+
+```js
+const u = { uniqueId: "demo1", nickname: "Quỳnh", profilePictureUrl: "" };
+__temple.fire({ type: "chat", user: u, comment: "xin xăm đầu năm" });        // fortune card
+__temple.fire({ type: "chat", user: u, comment: "thắp hương cầu bình an" }); // walk + three bows
+__temple.fire({ type: "gift", user: u, giftName: "Galaxy", count: 1, unitCoins: 199, coins: 199, tier: "large" }); // grand ceremony
+```
+
+`dev:mock` itself sends ordinary comments, so it exercises seating, merit and the
+leaderboard but rarely a keyword ritual. `__temple.fire` feeds the engine a
+contract-shaped event directly — it skips the socket and the normalizer, so it
+tests the scene, not the pipe.
+
 ## Browser requirements
 
 The overlay does not run in the browser you develop in. OBS embeds its own

@@ -7,7 +7,7 @@
  * 2. TikTokBridge.connect(username)
  * 3. TikTokBridge.on('chat', (data) => { ... })
  *
- * Events: chat, gift, like, share, connected, disconnected, reconnecting, error
+ * Events: chat, gift, like, share, join, registry, settings, connected, disconnected, reconnecting, error
  */
 ((global) => {
 	class TikTokBridge {
@@ -21,6 +21,7 @@
 				share: [],
 				join: [],
 				registry: [],
+				settings: [],
 				connected: [],
 				disconnected: [],
 				reconnecting: [],
@@ -70,6 +71,11 @@
 			// Earned history, sent once on join before any live event.
 			this.socket.on("overlay_registry", (data) =>
 				this._dispatch("registry", data),
+			);
+
+			// What the streamer chose in a control panel. Sent on join and on every change.
+			this.socket.on("overlay_settings", (data) =>
+				this._dispatch("settings", data),
 			);
 
 			this.socket.on("tiktok_disconnected", () => {

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>Chùa Linh Ứng Online — TikTok Live Overlay</title>
+  <!-- Inline, so an overlay does not log a 404 for favicon.ico on every load. -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🪷</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="stage"></div>
+
+  <!-- Classic scripts, first and in this order. preflight reports a browser too
+       old to run the page at all; canvas-compat fills in what can be filled in.
+       Neither may use module syntax — they run before we know it is supported. -->
+  <script src="/lib/preflight.js"></script>
+  <script src="/lib/canvas-compat.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/lib/tiktok-bridge.js"></script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

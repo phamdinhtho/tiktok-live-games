@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chùa Online — Bảng điều khiển thử</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🎛️</text></svg>">
+  <link rel="stylesheet" href="control.css">
+</head>
+<body>
+  <!--
+    A developer's test bench, not an overlay: do not add it to OBS. The scene is
+    the real overlay in an iframe; the buttons feed it events.
+  -->
+  <main class="workspace">
+    <div class="stage-frame"><iframe id="stage" title="Overlay" allow="autoplay"></iframe></div>
+
+    <aside class="dock">
+      <header class="dock-head">
+        <h1>🎛️ Bảng điều khiển thử</h1>
+        <a href="/" target="_blank" rel="noopener">Trang chủ ↗</a>
+      </header>
+
+      <section>
+        <h2>💾 Áp dụng cho overlay thật</h2>
+        <input id="room" class="field" value="demo" placeholder="Phòng = username TikTok, không có @">
+        <p class="hint">Khung bên trái chỉ là xem thử. Chọn cài đặt bên dưới rồi bấm <b>Lưu và áp dụng</b>: mọi overlay đang mở ở phòng này (OBS, tab khác) đổi ngay, không cần tải lại.</p>
+        <div class="row-gap">
+          <button class="gold" id="save" type="button">💾 Lưu và áp dụng</button>
+          <button id="clear" type="button">Xóa đã lưu</button>
+        </div>
+        <p class="status" id="saveStatus" aria-live="polite"></p>
+      </section>
+
+      <section>
+        <h2>🔊 Hiển thị và âm thanh</h2>
+        <label class="row"><input type="checkbox" id="optAudio"> Bật tiếng chuông, mõ</label>
+        <label class="row"><input type="checkbox" id="optStage" checked> Hiện hình chính điện</label>
+        <label class="row"><input type="checkbox" id="optHud" checked> Hiện các thanh thông tin</label>
+        <label class="row"><input type="checkbox" id="optHints" checked> Hiện dòng gợi ý xoay vòng</label>
+        <div class="slider">
+          <span>Âm lượng</span><strong id="volLabel">60%</strong>
+          <input type="range" id="optVol" min="0" max="100" value="60">
+        </div>
+      </section>
+
+      <section>
+        <h2>🛕 Cách xếp Phật tử</h2>
+        <label class="row"><input type="radio" name="hall" value="orderly" checked> Ngay hàng <small>(chỗ ngồi thẳng hàng, mỗi lúc một người lên lễ, người sau xếp hàng chờ)</small></label>
+        <label class="row"><input type="radio" name="hall" value="crowd"> Chen chúc <small>(chỗ ngồi xô lệch; ai thắp hương cũng bước lên cùng lúc, đi song song rồi quỳ sát nhau)</small></label>
+      </section>
+
+      <section>
+        <h2>📡 Cách gửi sự kiện</h2>
+        <label class="row"><input type="radio" name="mode" value="direct" checked> Trực tiếp vào cảnh <small>(nhanh, bỏ qua thời gian chờ)</small></label>
+        <label class="row"><input type="radio" name="mode" value="server"> Qua server <small>(đủ đường: bộ lọc, normalizer; cần <code>npm run dev:mock</code>)</small></label>
+      </section>
+
+      <section>
+        <h2>🙏 Kích hoạt nghi thức</h2>
+        <input id="name" class="field" value="Quỳnh_Finn" placeholder="Tên người xem">
+        <input id="wish" class="field" value="Cầu cho gia đình bình an, tài lộc hanh thông, vạn sự như ý" placeholder="Lời cầu nguyện">
+        <div class="grid">
+          <button class="gold" data-act="incense">🔥 Thắp 3 nén hương</button>
+          <button data-act="prayer">🏮 Thả sớ cầu nguyện</button>
+          <button data-act="strike">🪵 Gõ mõ (+5 tim)</button>
+          <button data-act="bell">🔔 Thỉnh chuông</button>
+          <button data-act="fortune">🎋 Xin xăm / Gieo quẻ</button>
+          <button data-act="share">↗️ Chia sẻ</button>
+          <button data-act="lotus">🪷 Dâng hoa sen (3 xu)</button>
+          <button data-act="lamp">🏮 Dâng đèn (10 xu)</button>
+          <button data-act="fruit">🍎 Mâm ngũ quả (30 xu)</button>
+          <button data-act="plain">💬 Bình luận thường</button>
+          <button data-act="join">👋 Vào phòng</button>
+          <button data-act="reset">♻️ Làm lại cảnh</button>
+        </div>
+        <button class="gold wide" data-act="grand">🐉 Đại Lễ Kim Long Chầu Phật (199 xu)</button>
+      </section>
+
+      <section>
+        <h2>💬 Bình luận tự do</h2>
+        <form id="freeForm" class="row-gap">
+          <input id="free" class="field" placeholder="Gõ như người xem: thắp hương, xin xăm, cầu bình an…" autocomplete="off">
+          <button class="gold" type="submit">Gửi</button>
+        </form>
+      </section>
+
+      <section>
+        <h2>🤖 Giả lập đông người xem</h2>
+        <button id="auto" class="wide">Tự động: TẮT</button>
+      </section>
+
+      <section>
+        <h2>📜 Nhật ký</h2>
+        <ul id="log" class="log"></ul>
+      </section>
+    </aside>
+  </main>
+  <script type="module" src="control.js"></script>
+</body>
+</html>

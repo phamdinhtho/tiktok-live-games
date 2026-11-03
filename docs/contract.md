@@ -213,6 +213,42 @@ disk for three months.
 Empty on a room with no history — which is the normal case for a new streamer,
 not a failure.
 
+### `overlay_settings`
+
+```js
+{
+  version: 1,
+  settings: {
+    hall?:   "orderly" | "crowd",   // seating and ritual style
+    bg?:     "stage" | "none",      // sanctuary artwork, or transparent
+    audio?:  boolean,               // synthesised bell / wooden fish
+    vol?:    number,                // 0–1, master volume for audio
+    voice?:  boolean,               // the browser's speech voice reads names, prayers, fortunes
+    voiceVol?: number,              // 0–1, volume for voice
+    hud?:    boolean,               // status bars
+    hints?:  boolean,               // rotating explainer line
+  },
+  timestamp: number,
+}
+```
+
+What the streamer chose in a control panel for this room, so an overlay that is
+already open — in OBS, in another tab — changes without a reload. Sent to a
+client **right after it joins** (before the TikTok connection is attempted, so a
+room that is not live yet still gets it) and again to the whole room whenever it
+changes.
+
+- Every key is optional. An **absent key means "no opinion"**: the overlay keeps
+  whatever its URL parameter said. A present key overrides the URL.
+- `settings: {}` means nothing is saved (or it was just cleared). A client that
+  had applied a key and now sees it absent returns to its URL value.
+- Validated and whitelisted server-side: an unknown key or a value of the wrong
+  type is dropped, never forwarded. A view must still treat a field it does not
+  recognise as absent.
+- Not sent to a room that has never saved anything, so `overlay_settings` is
+  never a precondition for the scene to start.
+- Currently read by `temple` only. Another scene ignores keys it does not use.
+
 ### `room-joined` / `connection-error`
 
 ```js
@@ -243,6 +279,14 @@ Username is lowercased and trimmed server-side. Send it without the `@`.
 | `GET /api/health` | — | `{ status, timestamp, stats }` |
 | `GET /api/stats` | — | `{ activeConnections, connections[], rooms{} }` |
 | `POST /api/mock/fire` | `{ room, event, data }` | `{ ok, room, event }` — **dev only, 403 unless `MOCK=1`** |
+| `GET /api/overlay-settings?room=` | — | `{ room, settings }` — `settings` is `{}` when nothing is saved |
+| `PUT /api/overlay-settings` | `{ room, settings }` | `{ ok, room, settings, rejected }` — **replaces** the room's settings and emits `overlay_settings` to the room. `rejected` lists dropped keys. `400` for a bad room name |
+
+**`PUT /api/overlay-settings` has no authentication**, like the rest of this API:
+anyone who can reach the server and knows a room name can change that room's
+overlay. The values are whitelisted cosmetic switches, but `audio: true` is a
+nuisance if someone else sets it. Do not put this server on the public internet
+without a proxy that gates it. See `docs/platform-risk.md`.
 
 ---
 

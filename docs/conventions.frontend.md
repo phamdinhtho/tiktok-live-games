@@ -72,11 +72,17 @@ Non-negotiable, and each one is a bug that only appears on stream:
 
 1. **Transparent background** — `background: transparent` on `html, body`, and
    `backgroundAlpha: 0` if using PixiJS. Otherwise OBS shows a black rectangle
-   over the video.
+   over the video. *Exception: `temple`, whose artwork is the whole 9:16 frame
+   and has no camera behind it. It paints the sanctuary by default and is fully
+   transparent with `?bg=none`; `html, body` stay transparent either way. See
+   `docs/adr/003-temple-ritual-scene.md`.*
 2. **`overflow: hidden`** on `html, body`. A scrollbar renders on stream.
 3. **Destroy on removal.** Removing a node or sprite is not enough; release it.
    Leaks that are invisible in a 5-minute test freeze OBS after three hours.
 4. **No audio.** The overlay never plays sound — see `docs/upstream.md`.
+   *Exception: `temple` can play a bell, a wooden fish and a chime, only with
+   `?audio=1`. All three are Web Audio oscillators — no recording, no music, no
+   speech — so there is nothing to claim. See `docs/adr/003-temple-ritual-scene.md`.*
 5. **Fixed logical size**, typically 1920×1080, scaled by CSS. OBS sets the
    browser source dimensions; do not fight it with responsive breakpoints.
 6. **Assume an old browser.** OBS embeds its own Chromium and lags desktop

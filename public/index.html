@@ -9,16 +9,10 @@
       content="Create game overlays for your TikTok Live. Increase viewer engagement with real-time mini-games."
     />
 
-    <!--
-      No web fonts. Inter and Fira Code are freely licensed, so this was never
-      a rights problem — but it made the dashboard reach out to Google on every
-      load, which fails on a bad connection and hands the streamer's IP to a
-      third party for a typeface. The CSS falls back to the system stack.
-    -->
-
     <!-- Styles -->
     <link rel="stylesheet" href="/css/styles.css" />
   </head>
+
   <body>
     <!-- ==========================================
          HEADER
@@ -27,7 +21,7 @@
       <div class="container">
         <div class="header-content">
           <a href="/" class="logo">
-            <div class="logo-icon">🎮</div>
+            <div class="logo-icon">🏮</div>
             <span>TikTok Live Games</span>
           </a>
           <nav class="nav-links">
@@ -73,34 +67,19 @@
         <div class="form-group" id="games">
           <label class="form-label"> 🎯 Select Game for Stream </label>
           <div class="game-grid">
-            <!-- Aquarium -->
+            <!-- Temple / Chùa Online -->
             <div
               class="game-card selected"
-              data-game="aquarium"
+              data-game="temple"
               data-entry="index.html"
               data-param="id"
             >
               <span class="game-card-badge">NEW</span>
-              <div class="game-card-icon">🐟</div>
-              <h3 class="game-card-title">Bể cá</h3>
+              <div class="game-card-icon">🏮</div>
+              <h3 class="game-card-title">Chùa Online</h3>
               <p class="game-card-desc">
-                Mỗi người xem là một con cá mang avatar của mình. Chỉ cần comment là có mặt —
-                tặng quà thì cá lớn lên, đổi màu, và thành cá rồng. Cá vẫn ở đó buổi live sau.
-              </p>
-            </div>
-
-            <!-- Inherited from the upstream project. Kept as a working
-                 reference until the aquarium replaces it. -->
-            <div
-              class="game-card"
-              data-game="horse-racing"
-              data-entry="index.html"
-              data-param="id"
-            >
-              <div class="game-card-icon">🏇</div>
-              <h3 class="game-card-title">Đua ngựa</h3>
-              <p class="game-card-desc">
-                Người xem tặng quà để đẩy ngựa của nước mình về đích. 5 làn, mỗi loại quà một làn.
+                Mỗi người xem là một đèn lồng mang avatar của mình. Chỉ cần comment là có mặt —
+                tặng quà thì đèn nở hoa sen, tỏa sáng, và thành đèn Bodhi. Đèn vẫn ở đó buổi live sau.
               </p>
             </div>
           </div>
@@ -135,8 +114,8 @@
               <li>Open OBS or TikTok Studio</li>
               <li>Add a new Browser Source</li>
               <li>Paste the link into the URL field</li>
-              <li>Set dimensions: 1920x1080 (or custom)</li>
-              <li>Start livestreaming — viewers send gifts to race!</li>
+              <li>Set dimensions: 1080x1920 (portrait 9:16, what TikTok shows)</li>
+              <li>Start livestreaming — viewers send gifts to bloom lotus!</li>
             </ol>
           </div>
         </div>

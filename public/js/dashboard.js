@@ -26,7 +26,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	// ==========================================
 	// STATE
 	// ==========================================
-	let selectedGame = "horse-racing";
+	let selectedGame = "temple";
 	let gameEntry = "index.html";
 	let gameParam = "id";
 

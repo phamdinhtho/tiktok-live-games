@@ -86,6 +86,13 @@ maintenance of code someone else already got right.
 | A failed *first* connect now retries while clients remain (2026-08-18) | The overlay is loaded before the streamer goes live, so the first attempt answers "user isn't online" and nothing retried it — the tank stayed empty for the whole broadcast. Cost a real first stream |
 | `_scheduleReconnect` re-checks clients *after* its sleep, and only reports giving up on genuine exhaustion (2026-08-18) | Fallout of the above: at a 15s interval the last viewer leaves mid-sleep, so it connected for an empty room; and an abort printed "gave up after 0 attempts" |
 
+**Modifications to `src/server.js` and `public/lib/tiktok-bridge.js`** (2026-11-02):
+
+| Change | Reason |
+| --- | --- |
+| `server.js`: `GET/PUT /api/overlay-settings`, and `overlay_settings` emitted on `join-room` before the TikTok connect | A control panel has to reach an overlay running in OBS, which shares no storage with the browser. Logic lives in `src/lib/overlaySettings.js` (ours); `server.js` gets one import, two routes and three lines |
+| `tiktok-bridge.js`: relay `overlay_settings` as `settings` | Additive: a new handler key and one `socket.on`. Existing overlays never register for it |
+
 Keep further edits minimal and local, and add a row here for each one — an
 upstream merge is manual, and this table is the merge checklist.
 
@@ -150,7 +157,17 @@ media the author may not have owned.
 | `static/img/bg1.png`, `bg2.jpg`, `dj.gif` | Unknown provenance |
 
 Every visual asset in our overlay must be self-made, purchased, or carry an
-explicit license we have recorded. The overlay must never play audio.
+explicit license we have recorded. The overlay must never play audio — with one
+narrow exception, `temple?audio=1`, which synthesises its instruments and ships
+no recording (`docs/adr/003-temple-ritual-scene.md`).
+
+### Temple artwork: provenance not yet recorded
+
+`public/games/temple/assets/` (the sanctuary `stage.png` and eight devotee
+frames) came from the business sample in `docs/business/chua-online/`. The
+sample does not say how they were made or under what licence. Until that is
+written down here, treat them as unverified and do not distribute a build that
+contains them.
 
 ---
 

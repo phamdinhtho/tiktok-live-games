@@ -18,6 +18,12 @@ import { dirname, join } from "path";
 import tiktokService from "./services/TikTokService.js";
 import { closeAllDumps } from "./lib/eventDump.js";
 import * as registryStore from "./storage/registryStore.js";
+import {
+  OverlaySettingsStore,
+  normalizeRoom,
+  sanitizeSettings,
+  settingsPayload,
+} from "./lib/overlaySettings.js";
 
 // ES Module equivalent of __dirname
 const __filename = fileURLToPath(import.meta.url);
@@ -100,6 +106,32 @@ app.post("/api/mock/fire", (req, res) => {
   res.json({ ok: true, room, event });
 });
 
+/**
+ * Overlay settings: what a streamer chose in a control panel, per room.
+ * See docs/contract.md (`overlay_settings`). In memory only; no authentication,
+ * like the rest of this API.
+ * @route GET /api/overlay-settings?room=<username>
+ * @route PUT /api/overlay-settings  body: {room, settings}
+ */
+const overlaySettings = new OverlaySettingsStore();
+
+app.get("/api/overlay-settings", (req, res) => {
+  const room = normalizeRoom(req.query.room);
+  if (!room) return res.status(400).json({ error: "room is required" });
+  res.json({ room, settings: overlaySettings.get(room) });
+});
+
+app.put("/api/overlay-settings", (req, res) => {
+  const room = normalizeRoom(req.body?.room);
+  if (!room) return res.status(400).json({ error: "room is required" });
+
+  const { settings, rejected } = sanitizeSettings(req.body?.settings);
+  overlaySettings.set(room, settings);
+  // Room-scoped, like every other event: one streamer's choices never reach another's overlay.
+  io.to(room).emit("overlay_settings", settingsPayload(settings));
+  res.json({ ok: true, room, settings, rejected });
+});
+
 // ==========================================
 // SOCKET.IO - REALTIME CONNECTION HANDLING
 // ==========================================
@@ -134,6 +166,11 @@ io.on("connection", (socket) => {
 
     // Update room client tracking
     tiktokService.addClientToRoom(normalizedUsername);
+
+    // Saved control-panel choices go first, and do not wait for the TikTok
+    // connection: a room that is not live yet still gets its settings.
+    const saved = overlaySettings.get(normalizedUsername);
+    if (Object.keys(saved).length) socket.emit("overlay_settings", settingsPayload(saved));
 
     // Connect to TikTok Live (reuses existing connection if available)
     try {

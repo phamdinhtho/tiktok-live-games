@@ -27,6 +27,7 @@ All in `src/services/TikTokService.js` unless noted.
 | `intentionalDisconnects` | `Set<username>` | consumed by the `DISCONNECTED` handler; cleared on fresh connect | ✅ |
 | `streams` (`src/lib/eventDump.js`) | `username → WriteStream` | `closeDump()` on disconnect, `closeAllDumps()` on SIGINT | ✅ (only when `DUMP_EVENTS=1`) |
 | `pending` (`src/sources/MockSource.js`) | outstanding streak timers | every id cleared in `disconnect()` | ✅ |
+| `rooms` (`src/lib/overlaySettings.js`) | `room → settings` a control panel saved | `set({})` clears a room; capped at 500 rooms, least recently saved forgotten first. Memory only, so a restart returns overlays to their URL parameters | ✅ |
 | `rooms` (`src/storage/registryStore.js`) | `room → (uniqueId → earned record)` | pruned on load and before every write: 90 days since `lastSeen`, max 5000 per room | ✅ bounded in RAM **and** on disk |
 
 ### The persisted registry
@@ -91,6 +92,24 @@ must be built with these three rules from the start:
    Removing a sprite from a container without destroying it keeps its textures
    alive. Three hours of live streaming turns that into gigabytes and OBS
    freezes.
+
+### Temple (`public/games/temple/`)
+
+| Collection | Contents | Cleanup | Bounded? |
+| --- | --- | --- | --- |
+| `engine.active` | devotees on screen | one per seat (46 in neat rows, 76 in the crowd hall; switching back frees the lowest merit); `_makeRoom` frees the lowest merit, oldest first; TTL sweep at 20 min | ✅ `cfg.maxDevotees` |
+| `engine.registry` | `id → {coins, merit, …}` for every viewer seen | `sweep` drops records with no gifts after 1h unseen, oldest first past `maxRegistry` (2000). Records with gifts stay; the server persists those anyway | ✅ |
+| `engine.sticks` | burn-out time of each lit incense stick | filtered on every `sweep`; capped at 36 | ✅ |
+| `renderer.queue` | rituals waiting for the carpet | capped at 3; a stronger ritual replaces the weakest | ✅ |
+| `renderer.fortuneQueue` | fortune cards waiting | capped at 3 | ✅ |
+| `renderer.scrolls` | prayer scrolls rising | expire after 9.5s; capped at 5 | ✅ |
+| particle arrays | smoke, petals, bursts, rings, floating text | each ages out; each has a hard cap | ✅ |
+| `renderer.avatars` (base) | avatar images by URL | capped at 400, oldest evicted | ✅ |
+
+Merit lives on the registry record in the browser. The server persists only
+**gift coins**, and the engine rebuilds merit from them (`merit.restorePerCoin`),
+so a returning donor keeps their standing but a comment-only viewer starts from
+zero each stream — which is also all that is worth storing about them.
 
 Also bounded: any avatar texture cache. Key by URL, cap the entry count, evict
 oldest. 120 characters re-fetching an avatar on every spawn is 120 HTTP requests

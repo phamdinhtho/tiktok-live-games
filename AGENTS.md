@@ -130,6 +130,8 @@ If a view needs a field that does not exist in the contract:
    - `backgroundAlpha: 0`
    - Transparent CSS background.
    - OBS composites the canvas over the live video.
+   - Exception: `temple` paints its sanctuary by default (it is the whole 9:16
+     frame) and is transparent with `?bg=none`. See `docs/adr/003-temple-ritual-scene.md`.
 
 7. **Do not refactor inherited files without a stated reason.**
 
@@ -187,7 +189,9 @@ The gift contract is settled:
 
 - `horse-racing` is the inherited demo overlay.
 - `aquarium` is the product overlay.
-- Both currently run.
+- `temple` (Chùa Linh Ứng Online) is the second product overlay: a 9:16 hall of
+  devotees ranked by merit. Business rules: `docs/business/chua-online/README.md`.
+  Design: `docs/adr/003-temple-ritual-scene.md`.
 
 ### Completed work
 
@@ -299,6 +303,8 @@ This provides offline development without depending on a live stream.
 | `docs/local-dev.md` | Environment variables, mock modes, OBS debugging |
 | `docs/testing.md` | Testing and verification |
 | `docs/adr/002-aquarium-scene.md` | Aquarium scene decision |
+| `docs/adr/003-temple-ritual-scene.md` | Temple scene decision and its two rule exceptions |
+| `docs/business/chua-online/README.md` | What the temple product promises viewers and streamers |
 
 ---
 

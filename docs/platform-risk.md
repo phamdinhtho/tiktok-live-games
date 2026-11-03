@@ -126,6 +126,18 @@ software.
 Room ids are also visible to the Euler Stream sign server, which v2 uses to sign
 the WebSocket URL.
 
+## Open: unauthenticated overlay settings (2026-11-02)
+
+`PUT /api/overlay-settings` changes how a room's overlay looks and sounds, and
+has no authentication. This is a *server* exposure, not a TikTok one: anyone who
+can reach the server and knows a room name (a public TikTok username) can set
+that room's overlay to crowd mode, hide its HUD, or turn its audio on. The values
+are a fixed whitelist, never text, so nothing can be injected or displayed. The
+realistic harm is a nuisance on a live broadcast, with `audio: true` the worst.
+
+Fine while the server runs on the streamer's own machine, which is how it is used
+today. **Gate it before the server is reachable from the internet.**
+
 ## Going live for the first time
 
 1. Turn on **TikTok's own keyword filter**: Settings → Privacy → Comments.
