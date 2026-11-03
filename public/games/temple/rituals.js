@@ -36,20 +36,28 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const bounded = (phrase) =>
 	new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(phrase)}(?![\\p{L}\\p{N}])`, "u");
 
-/** @type {WeakMap<object, {kind: string, phrases: {accent: RegExp, plain: RegExp}[], words: {accent: RegExp, plain: RegExp}[]}[]>} */
+/**
+ * Like `bounded`, but only when the word opens the comment. Leading emoji or
+ * punctuation ("🙏 cầu an", "- cầu an") does not count as a word.
+ */
+const opening = (phrase) =>
+	new RegExp(`^[^\\p{L}\\p{N}]*${escapeRe(phrase)}(?![\\p{L}\\p{N}])`, "u");
+
+/** @type {WeakMap<object, {kind: string, phrases: {accent: RegExp, plain: RegExp}[], words: {accent: RegExp, plain: RegExp}[], starts: {accent: RegExp, plain: RegExp}[]}[]>} */
 const compiled = new WeakMap();
 
 function compile(intents) {
 	let out = compiled.get(intents);
 	if (out) return out;
-	const build = (p) => {
+	const build = (p, wrap = bounded) => {
 		const accent = p.toLowerCase().normalize("NFC");
-		return { accent: bounded(accent), plain: bounded(foldText(accent)) };
+		return { accent: wrap(accent), plain: wrap(foldText(accent)) };
 	};
 	out = intents.map((rule) => ({
 		kind: rule.kind,
-		phrases: (rule.phrases ?? []).map(build),
-		words: (rule.words ?? []).map(build),
+		phrases: (rule.phrases ?? []).map((p) => build(p)),
+		words: (rule.words ?? []).map((p) => build(p)),
+		starts: (rule.starts ?? []).map((p) => build(p, opening)),
 	}));
 	compiled.set(intents, out);
 	return out;
@@ -82,6 +90,10 @@ export function detectIntent(comment, cfg = CONFIG) {
 		}
 		for (const w of rule.words) {
 			if (w.accent.test(lower) || (typedPlain && w.plain.test(folded))) return { kind: rule.kind };
+		}
+		// Opening words follow the same accent rule as `words`.
+		for (const s of rule.starts) {
+			if (s.accent.test(lower) || (typedPlain && s.plain.test(folded))) return { kind: rule.kind };
 		}
 	}
 	return { kind: "plain" };

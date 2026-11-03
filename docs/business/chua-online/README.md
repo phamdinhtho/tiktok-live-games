@@ -41,8 +41,8 @@ ban đầu, chỉ để so bố cục: bản hiện tại không còn thẻ tiê
 | Vào phòng (lần đầu trong buổi) | Phật tử hiện ra ở chỗ quỳ, có vòng sáng chào | +1 |
 | Thả tim | Gõ mõ, cả đạo tràng cúi lạy một lượt, hoa sen bay lên | +1 mỗi tim (tối đa 15 mỗi lượt) |
 | Chia sẻ | Thỉnh Đại Hồng Chung, sóng chuông vàng lan ra, đạo tràng cúi lạy | +10 |
-| Bình luận **thắp hương**, **dâng hương**, **bái Phật**, **lạy Phật** | Phật tử bước dọc thảm đỏ lên lư hương, quỳ lạy 3 lạy; thêm 3 nén hương | +15 |
-| Bình luận **cầu…**, **nguyện**, **chúc**, **nam mô**, **a di đà**, **bình an**, **tài lộc** | Bước lên lễ Phật, thả sớ cầu an mang đúng lời khấn bay lên | +10 |
+| Bình luận **thắp hương**, **dâng hương**, **bái Phật**, **lạy Phật**, hoặc bình luận **mở đầu bằng chữ "cầu"** (vd. "cầu bình an") | Phật tử bước dọc thảm đỏ lên lư hương, quỳ lạy 3 lạy; thêm 3 nén hương | +15 |
+| Bình luận có **cầu** ở giữa câu (vd. "con xin cầu an"), **nguyện**, **chúc**, **nam mô**, **a di đà**, **bình an**, **tài lộc** | Bước lên lễ Phật, thả sớ cầu an mang đúng lời khấn bay lên | +10 |
 | Bình luận **xin xăm**, **gieo quẻ**, **rút quẻ**, **xin quẻ**, **quẻ** | Lắc ống xăm, mở tờ giải quẻ giữa màn hình | +10 |
 | Bình luận **thỉnh chuông**, **chuông** | Thỉnh chuông, đạo tràng cúi lạy | +10 |
 | Bình luận **gõ mõ**, **tụng kinh** | Gõ mõ 3 nhịp, đạo tràng cúi lạy | +3 |

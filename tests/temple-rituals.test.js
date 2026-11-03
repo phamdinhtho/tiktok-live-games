@@ -44,7 +44,7 @@ describe("detectIntent — keywords", () => {
 		assert.equal(kind("Dâng hương cho Phật"), "incense");
 		assert.equal(kind("bái phật"), "incense");
 		assert.equal(kind("Nam mô A Di Đà Phật"), "prayer");
-		assert.equal(kind("cầu cho gia đình bình an"), "prayer");
+		assert.equal(kind("cầu cho gia đình bình an"), "incense");
 		assert.equal(kind("chúc cả nhà"), "prayer");
 	});
 
@@ -52,8 +52,29 @@ describe("detectIntent — keywords", () => {
 		assert.equal(kind("xin xam"), "fortune");
 		assert.equal(kind("thinh chuong"), "bell");
 		assert.equal(kind("thap huong"), "incense");
-		assert.equal(kind("cau binh an"), "prayer");
+		assert.equal(kind("cau binh an"), "incense");
 		assert.equal(kind("chuc ca nha"), "prayer");
+	});
+
+	it("lights incense when the comment opens with 'cầu'", () => {
+		assert.equal(kind("cầu bình an"), "incense");
+		assert.equal(kind("Cầu cho cả nhà khỏe mạnh"), "incense");
+		assert.equal(kind("  CẦU   tài lộc"), "incense");
+		assert.equal(kind("🙏 cầu bình an"), "incense", "leading emoji is not a word");
+		assert.equal(kind("- cầu an"), "incense");
+		assert.equal(kind("cau tai loc"), "incense", "typed with no accents at all");
+	});
+
+	it("keeps 'cầu' in the middle of a sentence a prayer scroll", () => {
+		assert.equal(kind("con xin cầu bình an"), "prayer");
+		assert.equal(kind("mọi người cùng cầu nguyện"), "prayer");
+	});
+
+	it("does not light incense for 'cầu' look-alikes or half-accented typing", () => {
+		assert.equal(kind("cậu ơi cho hỏi"), "plain");
+		assert.equal(kind("câu hỏi hay"), "plain");
+		assert.equal(kind("cau ơi cho hỏi"), "plain", "an accent elsewhere makes a bare 'cau' ambiguous");
+		assert.equal(kind("cầuvồng đẹp"), "plain", "a longer word is not 'cầu'");
 	});
 
 	it("trades a miss for no false positive when a risky single word is half-accented", () => {

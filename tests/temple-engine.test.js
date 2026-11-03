@@ -286,9 +286,18 @@ describe("merit — what each action is worth", () => {
 		assert.equal(r.merit, 15);
 	});
 
+	it("a comment opening with 'cầu' lights incense and keeps the wish as its text", () => {
+		const e = new TempleEngine();
+		const r = ritual(e.apply(chat(1, "cầu bình an"), T0));
+		assert.equal(r.kind, "incense");
+		assert.equal(r.sticks, 3);
+		assert.equal(r.merit, 15);
+		assert.equal(r.text, "cầu bình an");
+	});
+
 	it("a prayer is 10, a bell 10, a fortune 10", () => {
 		const e = new TempleEngine();
-		assert.equal(ritual(e.apply(chat(1, "cầu bình an"), T0)).merit, 10);
+		assert.equal(ritual(e.apply(chat(1, "nam mô a di đà phật"), T0)).merit, 10);
 		assert.equal(ritual(e.apply(chat(2, "thỉnh chuông"), T0)).merit, 10);
 		assert.equal(ritual(e.apply(chat(3, "xin xăm"), T0)).merit, 10);
 	});

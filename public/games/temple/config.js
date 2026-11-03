@@ -356,7 +356,15 @@ export const CONFIG = {
 		{ kind: "fortune", phrases: ["xin xăm", "gieo quẻ", "rút quẻ", "xin quẻ"], words: ["quẻ"] },
 		{ kind: "bell", phrases: ["thỉnh chuông"], words: ["chuông"] },
 		{ kind: "strike", phrases: ["gõ mõ", "tụng kinh"], words: [] },
-		{ kind: "incense", phrases: ["thắp hương", "dâng hương", "bái phật", "lạy phật"], words: [] },
+		{
+			kind: "incense",
+			phrases: ["thắp hương", "dâng hương", "bái phật", "lạy phật"],
+			words: [],
+			// A comment that opens with "cầu" ("cầu bình an", "cầu cho cả nhà") lights
+			// incense, the wish riding along as the prayer text. Same accent rule as
+			// `words`. "cầu" later in a sentence is still a prayer scroll, below.
+			starts: ["cầu"],
+		},
 		{
 			kind: "prayer",
 			phrases: ["nam mô", "mô phật", "a di đà", "bình an", "tài lộc"],
