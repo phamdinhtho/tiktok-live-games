@@ -38,6 +38,18 @@ const BOARD_W = 270;
 const BOARD_ROW = 22;
 /** Notice and gift cards, stacked down the right edge. */
 const GUIDE_W = 168;
+/** Gap from the frame edge to the board (left) and to the stats pill and guide (right). */
+const HUD_INSET = 56;
+/**
+ * The panels hang above the two flower vases in assets/stage.png: their bottom
+ * edge rests on this line, just over the top of the blossoms (y≈510 at 1080×1920).
+ */
+const HUD_BOTTOM = 500;
+/** Height of the guide column: notice, then three cards. Matches `_renderGuide`. */
+const GUIDE_H = 268;
+/** The stats pill, and the gap between it and the guide below it. */
+const STATS_H = 36;
+const STATS_GAP = 10;
 
 const asset = (name) => new URL(`assets/${name}`, import.meta.url).href;
 
@@ -200,7 +212,7 @@ export class TempleRenderer extends GameRendererBase {
 		this._seedAmbientParticles();
 
 		this._hudDirty = true;
-		this._hudTop = makeCanvas(config.stage.width, 380);
+		this._hudTop = makeCanvas(config.stage.width, HUD_BOTTOM + 20);
 		this._labels = { bell: null, strike: null, fortune: null, strikeText: "" };
 		this._buildLabels();
 		this._scrim = null;
@@ -1855,8 +1867,9 @@ export class TempleRenderer extends GameRendererBase {
 		const c = this._hudTop;
 		const ctx = c.getContext("2d");
 		ctx.clearRect(0, 0, c.width, c.height);
-		const y = 18;
-		const h = 36;
+		const guideY = HUD_BOTTOM - GUIDE_H;
+		const y = guideY - STATS_GAP - STATS_H;
+		const h = STATS_H;
 
 		ctx.font = `600 17px ${SANS}`;
 		ctx.textBaseline = "middle";
@@ -1865,12 +1878,15 @@ export class TempleRenderer extends GameRendererBase {
 		const t = this.board.totals;
 		const stats = `🔥 ${fmt(t.incense)} hương • ✨ ${fmt(t.merit)} CĐ`;
 		const sw = ctx.measureText(stats).width + 32;
-		this._hudPill(ctx, c.width - 24 - sw, y, sw, h, "rgba(16,4,3,0.92)", "rgba(244,193,80,0.6)");
+		this._hudPill(ctx, c.width - HUD_INSET - sw, y, sw, h, "rgba(16,4,3,0.92)", "rgba(244,193,80,0.6)");
 		ctx.fillStyle = IVORY;
-		ctx.fillText(stats, c.width - 24 - sw + 16, y + h / 2 + 1);
+		ctx.fillText(stats, c.width - HUD_INSET - sw + 16, y + h / 2 + 1);
 
-		this._renderBoard(ctx, 24, y, BOARD_W);
-		this._renderGuide(ctx, c.width - 24 - GUIDE_W, y + h + 10, GUIDE_W);
+		// The board grows downward with its rows; sized for a full one, so its
+		// lowest possible edge is the same line the guide column rests on.
+		const boardMaxH = 12 + 19 + 8 + 6 + this.cfg.hud.boardRows * BOARD_ROW + 12;
+		this._renderBoard(ctx, HUD_INSET, HUD_BOTTOM - boardMaxH, BOARD_W);
+		this._renderGuide(ctx, c.width - HUD_INSET - GUIDE_W, guideY, GUIDE_W);
 	}
 
 	/**
