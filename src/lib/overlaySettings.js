@@ -20,6 +20,7 @@ const VALIDATORS = {
 	hud: (v) => (typeof v === "boolean" ? v : undefined),
 	hints: (v) => (typeof v === "boolean" ? v : undefined),
 	voice: (v) => (typeof v === "boolean" ? v : undefined),
+	demo: (v) => (typeof v === "boolean" ? v : undefined),
 	vol: (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1 ? Math.round(v * 100) / 100 : undefined),
 	voiceVol: (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1 ? Math.round(v * 100) / 100 : undefined),
 };

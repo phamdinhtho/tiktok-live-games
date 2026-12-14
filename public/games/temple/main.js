@@ -55,6 +55,7 @@ const fromUrl = {
 	vol: Number.isFinite(Number(params.get("vol") ?? 0.6)) ? Number(params.get("vol") ?? 0.6) : 0.6,
 	hud: params.get("hud") !== "0",
 	hints: params.get("hints") !== "0",
+	demo: params.get("demo") === "1",
 };
 
 /**
@@ -124,6 +125,26 @@ function applySettings(saved = {}) {
 		audio = null;
 	}
 	renderer.onCue = audio ? (cue) => audio.play(cue) : null;
+
+	setDemo(pick("demo"));
+}
+
+/**
+ * A pretend crowd, in this page, for trying the scene with nobody watching.
+ * From `?demo=1` or the control panel's saved setting; never on by default. It
+ * needs no `?id=`, and with one it mixes in with real viewers. Idempotent.
+ * @type {(() => void)|null}
+ */
+let stopDemo = null;
+function setDemo(on) {
+	if (on && !stopDemo) {
+		stopDemo = startCrowd((event) => run(engine.apply(event)));
+		console.warn("[temple] demo crowd is ON: these viewers are not real");
+	} else if (!on && stopDemo) {
+		stopDemo();
+		stopDemo = null;
+		console.warn("[temple] demo crowd is OFF");
+	}
 }
 applySettings();
 
@@ -163,14 +184,6 @@ TikTokBridge.on("reconnecting", (d) => console.warn(`[temple] reconnecting, atte
 // A hall that goes quiet must still drain, and incense must still burn down, so
 // sweep on a timer rather than only when an event arrives.
 setInterval(() => run(engine.sweep()), cfg.sweepIntervalMs);
-
-// `?demo=1`: a pretend crowd, in this page, for trying the scene with nobody
-// watching. Off unless asked for; it needs no `?id=`, and with one it simply
-// mixes in with real viewers. Never part of a normal URL.
-if (params.get("demo") === "1") {
-	startCrowd((event) => run(engine.apply(event)));
-	console.warn("[temple] demo crowd is ON: these viewers are not real");
-}
 
 if (debug) {
 	// Exposed only under ?debug=1 — lets the scene be driven from a console,

@@ -227,6 +227,7 @@ not a failure.
     voiceVol?: number,              // 0–1, volume for voice
     hud?:    boolean,               // status bars
     hints?:  boolean,               // rotating explainer line
+    demo?:   boolean,               // a pretend crowd, generated in the page (not real viewers)
   },
   timestamp: number,
 }

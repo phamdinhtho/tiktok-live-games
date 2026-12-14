@@ -44,6 +44,8 @@ const opt = {
 	hall: "orderly",
 	hud: true,
 	hints: true,
+	/** The pretend crowd. Saved with the rest, so a reload brings it back. */
+	demo: false,
 };
 
 /** Remember the room between visits. Private windows may refuse storage. */
@@ -297,13 +299,14 @@ function currentSettings() {
 		vol: opt.vol,
 		hud: opt.hud,
 		hints: opt.hints,
+		demo: opt.demo,
 	};
 }
 
 const describe = (s) =>
 	Object.keys(s).length === 0
 		? "chưa lưu gì (overlay dùng tham số trên link)"
-		: `${s.hall === "crowd" ? "chen chúc" : "ngay hàng"}, ${s.bg === "none" ? "nền trong suốt" : "có chính điện"}, ${s.audio ? `có tiếng ${Math.round((s.vol ?? 0.6) * 100)}%` : "không tiếng"}`;
+		: `${s.hall === "crowd" ? "chen chúc" : "ngay hàng"}, ${s.bg === "none" ? "nền trong suốt" : "có chính điện"}, ${s.audio ? `có tiếng ${Math.round((s.vol ?? 0.6) * 100)}%` : "không tiếng"}, ${s.demo ? "có người xem giả" : "không người giả"}`;
 
 async function putSettings(settings) {
 	const room = roomName();
@@ -355,6 +358,7 @@ async function loadSaved() {
 		}
 		if (typeof s.hud === "boolean") $("optHud").checked = opt.hud = s.hud;
 		if (typeof s.hints === "boolean") $("optHints").checked = opt.hints = s.hints;
+		setCrowd(s.demo === true);
 		reload();
 	} catch {
 		/* the server may be down; the panel still works for the preview */
@@ -368,22 +372,38 @@ async function loadSaved() {
 let timer = null;
 
 function crowdTick() {
+	// The preview may still be loading (after a reload): wait rather than log an error.
+	if (opt.mode === "direct" && !scene()) return;
 	const { kind, viewer, data } = nextAction();
 	send(kind, viewer, data);
 }
 
-$("auto").addEventListener("click", (e) => {
-	scene()?.audio?.unlock();
-	if (timer) {
+/**
+ * Turn the pretend crowd on or off. Drives the preview here, and is what
+ * "Lưu và áp dụng" sends to the real overlay (`demo`), so a reload brings it back.
+ * @param {boolean} on
+ */
+function setCrowd(on) {
+	opt.demo = on;
+	if (on && !timer) timer = setInterval(crowdTick, 1300);
+	if (!on && timer) {
 		clearInterval(timer);
 		timer = null;
-	} else {
-		crowdTick();
-		timer = setInterval(crowdTick, 1300);
 	}
-	e.target.textContent = timer ? "Tự động: BẬT" : "Tự động: TẮT";
-	e.target.classList.toggle("on", !!timer);
-	log(timer ? "Bật giả lập người xem" : "Tắt giả lập người xem");
+	const btn = $("auto");
+	btn.textContent = on ? "Tự động: BẬT" : "Tự động: TẮT";
+	btn.classList.toggle("on", on);
+}
+
+$("auto").addEventListener("click", () => {
+	scene()?.audio?.unlock();
+	setCrowd(!opt.demo);
+	if (opt.demo) crowdTick();
+	log(
+		opt.demo
+			? "Bật giả lập người xem (nhớ bấm Lưu và áp dụng để overlay thật cũng chạy)"
+			: "Tắt giả lập người xem (bấm Lưu và áp dụng để overlay thật cũng tắt)",
+	);
 });
 
 reload();

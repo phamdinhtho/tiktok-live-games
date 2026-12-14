@@ -34,7 +34,7 @@ describe("normalizeRoom", () => {
 
 describe("sanitizeSettings", () => {
 	it("keeps every valid key", () => {
-		const input = { hall: "crowd", bg: "none", audio: true, vol: 0.3, voice: true, voiceVol: 0.8, hud: false, hints: false };
+		const input = { hall: "crowd", bg: "none", audio: true, vol: 0.3, voice: true, voiceVol: 0.8, hud: false, hints: false, demo: true };
 		const { settings, rejected } = sanitizeSettings(input);
 		assert.deepEqual(settings, input);
 		assert.deepEqual(rejected, []);
@@ -56,9 +56,10 @@ describe("sanitizeSettings", () => {
 			voice: "on",
 			voiceVol: 2,
 			hints: null,
+			demo: "on",
 		});
 		assert.deepEqual(settings, {});
-		assert.deepEqual(rejected.sort(), ["audio", "bg", "hall", "hints", "hud", "voice", "voiceVol", "vol"]);
+		assert.deepEqual(rejected.sort(), ["audio", "bg", "demo", "hall", "hints", "hud", "voice", "voiceVol", "vol"]);
 	});
 
 	it("bounds the volume to 0–1 and rejects NaN and Infinity", () => {
